@@ -1,0 +1,301 @@
+-- Reply: hear the phrase, pick a quote, answer in the same channel.
+--
+-- What the client allows (and why it is built this way):
+--   * Party, raid, instance, guild, officer chat and whispers: addons may send these any time, so the answer goes
+--     out by itself.
+--   * /say and /yell outside instances, and numbered channels (General, Trade, custom ones) everywhere, need a key
+--     press or a click. The answer waits on a button ("Speak the wisdom"), a key binding or /tol speak.
+--   * Several people in a group may run this addon. When the phrase is heard, each copy sends a hidden addon
+--     message with a random roll to the group (or guild); after a second only the highest roll answers.
+local addonName, ns = ...
+local log = ns.Logger("Reply")
+
+local R = { pending = nil, lastAnswer = -math.huge, claims = {}, waiting = {} }
+ns.Reply = R
+
+local PREFIX = "TotL"        -- addon message prefix
+local CLAIM_WINDOW = 1.0     -- seconds to wait for other copies' rolls
+local CLAIM_TTL = 6          -- rolls older than this belong to an earlier request
+local PENDING_TTL = 60       -- a waiting /say answer is dropped after this
+local MAX_BYTES = 255        -- one chat message
+local MAX_ROLL = 1000000
+
+-- Chat event -> kind of chat (the setting name)
+local EVENTS = {
+    CHAT_MSG_SAY = "say", CHAT_MSG_YELL = "yell",
+    CHAT_MSG_PARTY = "party", CHAT_MSG_PARTY_LEADER = "party",
+    CHAT_MSG_RAID = "raid", CHAT_MSG_RAID_LEADER = "raid", CHAT_MSG_RAID_WARNING = "raid",
+    CHAT_MSG_INSTANCE_CHAT = "instance", CHAT_MSG_INSTANCE_CHAT_LEADER = "instance",
+    CHAT_MSG_GUILD = "guild", CHAT_MSG_OFFICER = "officer",
+    CHAT_MSG_WHISPER = "whisper", CHAT_MSG_BN_WHISPER = "whisper",
+    CHAT_MSG_CHANNEL = "channel",
+}
+local CHAT_TYPE = { say = "SAY", yell = "YELL", party = "PARTY", raid = "RAID", instance = "INSTANCE_CHAT",
+    guild = "GUILD", officer = "OFFICER", whisper = "WHISPER", channel = "CHANNEL" }
+local LABEL = { say = "/say", yell = "/yell", party = "party chat", raid = "raid chat", instance = "instance chat",
+    guild = "guild chat", officer = "officer chat", whisper = "a whisper" }
+
+local SendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+local SendAddon = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+local SendBNet = (C_BattleNet and C_BattleNet.SendWhisper) or BNSendWhisper
+
+---------------------------------------------------------------------------
+-- The phrase
+---------------------------------------------------------------------------
+function R.IsTrigger(text)
+    if type(text) ~= "string" or ns.IsSecret(text) then return false end
+    return strtrim(ns.StripColors(text)):lower() == ns.TRIGGER
+end
+
+---------------------------------------------------------------------------
+-- Quotes: a shuffled deck saved between sessions, so none repeats until all were used
+---------------------------------------------------------------------------
+local function Shuffle(n)
+    local deck = {}
+    for i = 1, n do deck[i] = i end
+    for i = n, 2, -1 do
+        local j = math.random(i)
+        deck[i], deck[j] = deck[j], deck[i]
+    end
+    return deck
+end
+
+function R.NextQuote()
+    local db, n = ns.db, #ns.Quotes
+    if db.deckSize ~= n or #db.deck ~= n or db.deckPos >= n then
+        db.deck, db.deckPos, db.deckSize = Shuffle(n), 0, n
+        log.info("Shuffled %d quotes", n)
+    end
+    db.deckPos = db.deckPos + 1
+    local index = db.deck[db.deckPos]
+    return ns.Quotes[index], index
+end
+
+function R.Format(entry)
+    return ("%s\"%s\" - %s"):format(ns.db.settings.prefix or "", entry[1], entry[2])
+end
+
+-- Split into chat messages of at most 255 bytes, at spaces (never inside a UTF-8 character).
+function R.Split(text)
+    text = text:gsub("|", "||")   -- a lone | is an escape code in chat and gets the message rejected
+    local lines = {}
+    while #text > MAX_BYTES do
+        local cut = text:sub(1, MAX_BYTES + 1):match("^.*()%s")
+        if not cut or cut < 2 then
+            cut = MAX_BYTES + 1
+            while cut > 2 and text:byte(cut) >= 0x80 and text:byte(cut) < 0xC0 do cut = cut - 1 end
+        end
+        lines[#lines + 1] = strtrim(text:sub(1, cut - 1))
+        text = strtrim(text:sub(cut))
+    end
+    if text ~= "" then lines[#lines + 1] = text end
+    return lines
+end
+
+---------------------------------------------------------------------------
+-- Sending
+---------------------------------------------------------------------------
+local function NeedsClick(kind)
+    if kind == "channel" then return true end
+    if kind == "say" or kind == "yell" then return not (IsInInstance and IsInInstance()) end
+    return false
+end
+
+local function Send(req, lines)
+    for _, line in ipairs(lines) do
+        if req.bnID then
+            if SendBNet then SendBNet(req.bnID, line) else log.warn("No Battle.net whisper API on this client") end
+        elseif req.kind == "whisper" then
+            SendChat(line, "WHISPER", nil, req.sender)
+        elseif req.kind == "channel" then
+            SendChat(line, "CHANNEL", nil, req.channelIndex)
+        else
+            SendChat(line, CHAT_TYPE[req.kind])
+        end
+    end
+    ns.db.stats.answers = ns.db.stats.answers + 1
+    log.info("Answered %s in %s (%d message%s)", tostring(req.sender), req.label, #lines, #lines == 1 and "" or "s")
+end
+
+---------------------------------------------------------------------------
+-- The "Speak the wisdom" button for answers that need a click
+---------------------------------------------------------------------------
+local panel, speak
+
+local function BuildPanel()
+    panel = CreateFrame("Frame", "TaurenOfTheLakePanel", UIParent, "BackdropTemplate")
+    panel:SetSize(320, 86)
+    panel:SetFrameStrata("HIGH")
+    panel:SetClampedToScreen(true)
+    if panel.SetBackdrop then
+        panel:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        panel:SetBackdropColor(0.05, 0.1, 0.15, 0.92)
+        panel:SetBackdropBorderColor(0.3, 0.7, 0.9, 1)
+    end
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, rel, x, y = self:GetPoint()
+        ns.db.settings.point = { point, rel, x, y }
+    end)
+    panel:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then R.ClearPending("dismissed") end end)
+
+    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.title:SetPoint("TOP", 0, -10)
+    panel.title:SetWidth(300)
+
+    speak = CreateFrame("Button", "TaurenOfTheLakeSpeakButton", panel, "UIPanelButtonTemplate")
+    speak:SetSize(200, 26)
+    speak:SetPoint("TOP", panel.title, "BOTTOM", 0, -8)
+    speak:SetText("Speak the wisdom")
+    speak:SetScript("OnClick", function() R.SpeakPending() end)
+
+    panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    panel.hint:SetPoint("TOP", speak, "BOTTOM", 0, -6)
+    panel.hint:SetText("Right-click to dismiss. Drag to move.")
+    panel:Hide()
+end
+
+local function PlacePanel()
+    local p = ns.db.settings.point
+    panel:ClearAllPoints()
+    panel:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+end
+
+function R.SetPending(req, lines)
+    if not panel then BuildPanel() end
+    local token = {}
+    R.pending = { req = req, lines = lines, label = req.label, token = token }
+    panel.title:SetText(("%s asks for wisdom in %s"):format(ns.ShortName(req.sender):gsub("^%l", string.upper), req.label))
+    PlacePanel()
+    panel:Show()
+    if PlaySound and SOUNDKIT and SOUNDKIT.TELL_MESSAGE then pcall(PlaySound, SOUNDKIT.TELL_MESSAGE) end
+    log.info("Answer for %s in %s waits for a click", tostring(req.sender), req.label)
+    ns.After(PENDING_TTL, "PendingTimeout", function()
+        if R.pending and R.pending.token == token then R.ClearPending("timed out") end
+    end)
+end
+
+function R.ClearPending(why)
+    if R.pending then log.info("Waiting answer %s", why) end
+    R.pending = nil
+    if panel then panel:Hide() end
+end
+
+function R.SpeakPending()
+    local p = R.pending
+    if not p then ns.Print("No answer is waiting.") return end
+    R.ClearPending("sent")
+    Send(p.req, p.lines)
+end
+
+---------------------------------------------------------------------------
+-- Answering
+---------------------------------------------------------------------------
+function R.Answer(req)
+    local entry = R.NextQuote()
+    local lines = R.Split(R.Format(entry))
+    if NeedsClick(req.kind) then R.SetPending(req, lines) else Send(req, lines) end
+end
+
+-- Several copies of the addon heard the same request: the highest roll answers (ties: alphabetical name).
+local function Beats(a, b) return a.roll > b.roll or (a.roll == b.roll and a.name < b.name) end
+
+local function PruneClaims(now)
+    for key, list in pairs(R.claims) do
+        for i = #list, 1, -1 do if now - list[i].at > CLAIM_TTL then table.remove(list, i) end end
+        if #list == 0 then R.claims[key] = nil end
+    end
+end
+
+local function CoordChannel(kind)
+    if kind == "party" then return "PARTY" end
+    if kind == "raid" then return "RAID" end
+    if kind == "instance" then return "INSTANCE_CHAT" end
+    if kind == "guild" or kind == "officer" then return "GUILD" end
+    if kind == "say" or kind == "yell" then
+        if LE_PARTY_CATEGORY_INSTANCE and IsInGroup and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+        if IsInRaid and IsInRaid() then return "RAID" end
+        if IsInGroup and IsInGroup() then return "PARTY" end
+    end
+end
+
+function R.Decide(req)
+    R.waiting[req.key] = nil
+    PruneClaims(GetTime())
+    local mine = { roll = req.roll, name = ns.ShortName(UnitName("player")) }
+    for _, c in ipairs(R.claims[req.key] or {}) do
+        if Beats(c, mine) then
+            log.info("%s rolled %d over our %d: they answer %s", c.name, c.roll, mine.roll, req.key)
+            return
+        end
+    end
+    R.Answer(req)
+end
+
+local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelBaseName, _, _, _, bnID)
+    if not ns.db or not R.IsTrigger(text) then return end
+    local kind, s = EVENTS[event], ns.db.settings
+    ns.db.stats.asked = ns.db.stats.asked + 1
+    log.info("%s asked in %s (%s)", tostring(sender), kind, event)
+    if not s.enabled then log.info("Not answering: turned off") return end
+    if not s.channels[kind] then log.info("Not answering: %s is turned off", kind) return end
+    local now = GetTime()
+    if now - R.lastAnswer < s.cooldown then
+        log.info("Not answering: cooldown (%.1f s left)", s.cooldown - (now - R.lastAnswer))
+        return
+    end
+    R.lastAnswer = now
+
+    local req = { kind = kind, sender = sender, at = now, label = LABEL[kind] }
+    if kind == "channel" then
+        req.channelIndex = channelIndex
+        req.label = ("channel %s (%s)"):format(tostring(channelIndex), tostring(channelBaseName or "?"))
+    elseif event == "CHAT_MSG_BN_WHISPER" then
+        req.bnID = bnID
+    end
+
+    local coord = CoordChannel(kind)
+    if not coord then R.Answer(req) return end
+    req.key = kind .. ":" .. ns.ShortName(sender)
+    req.roll = math.random(MAX_ROLL)
+    R.waiting[req.key] = req
+    local ok, err = pcall(SendAddon, PREFIX, ("C:%s:%d"):format(req.key, req.roll), coord)
+    if not ok then log.warn("Addon message on %s failed: %s", coord, tostring(err)) end
+    ns.After(CLAIM_WINDOW, "Decide", function() R.Decide(req) end)
+end
+
+for event in pairs(EVENTS) do ns.On(event, OnChat) end
+
+ns.On("CHAT_MSG_ADDON", function(_, prefix, msg, _, sender)
+    if prefix ~= PREFIX or ns.IsMe(sender) or type(msg) ~= "string" then return end
+    local key, roll = msg:match("^C:(.+):(%d+)$")
+    if not key then return end
+    local now = GetTime()
+    PruneClaims(now)
+    R.claims[key] = R.claims[key] or {}
+    table.insert(R.claims[key], { roll = tonumber(roll), name = ns.ShortName(sender), at = now })
+    log.debug("Claim from %s for %s: %s", tostring(sender), key, roll)
+end)
+
+---------------------------------------------------------------------------
+-- Loading, preview
+---------------------------------------------------------------------------
+ns.Listen("LOADED", function()
+    local register = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+    if register then register(PREFIX) end
+    BINDING_HEADER_TAURENOFTHELAKE = ns.title
+    _G["BINDING_NAME_CLICK TaurenOfTheLakeSpeakButton:LeftButton"] = "Speak the waiting wisdom"
+    if not panel then BuildPanel() end
+end)
+
+function R.Preview()
+    local lines = R.Split(R.Format(R.NextQuote()))
+    ns.Print("A quote from the lake (only you see this):")
+    for _, line in ipairs(lines) do print("  " .. line) end
+end
