@@ -31,10 +31,10 @@ If others in your group or guild run the addon too, only one of you answers. Whe
 
 ## The quotes
 
-2,184 quotes in `Quotes.lua`, shuffled into a deck that is saved between sessions, so none repeats until all have been used.
+1,758 short quotes in `Quotes.lua` (at most 120 characters and 2 sentences, so every answer is one easy-to-read chat line), shuffled into a deck that is saved between sessions, so none repeats until all have been used.
 
 - 88 original proverbs written for this addon (`tools/proverbs.txt`).
-- 2,096 from the [Quotable](https://github.com/quotable-io/data) collection (sourced from Wikiquote), cleaned for WoW chat. Quotes tagged Politics, Religion, Social Justice or War are left out.
+- 1,670 from the [Quotable](https://github.com/quotable-io/data) collection (sourced from Wikiquote), cleaned for WoW chat. Quotes tagged Politics, Religion, Social Justice or War are left out.
 
 Add your own: add lines to `tools/proverbs.txt`, then rebuild:
 
@@ -43,7 +43,7 @@ curl -sSLo /tmp/quotes.json https://raw.githubusercontent.com/quotable-io/data/m
 python3 tools/build_quotes.py /tmp/quotes.json
 ```
 
-Long quotes are split into two chat messages (255 bytes each, at spaces).
+The build script drops quotes that are longer than 120 characters or 2 sentences. A very long custom prefix could still push a reply past 255 bytes; it is then split into two chat messages at a space.
 
 ## Status
 

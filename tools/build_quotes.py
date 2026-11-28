@@ -5,8 +5,8 @@ Usage:
     curl -sSLo /tmp/quotes.json https://raw.githubusercontent.com/quotable-io/data/master/data/quotes.json
     python3 tools/build_quotes.py /tmp/quotes.json
 
-Quotes are cleaned for WoW chat (ASCII punctuation, no "|", one line) and kept short enough that a reply,
-with the default prefix, fits in two chat messages of 255 bytes.
+Quotes are cleaned for WoW chat (ASCII punctuation, no "|", one line) and kept short and easy to read at a
+glance: at most 120 characters and 2 sentences, so a reply with the default prefix is one chat message.
 """
 import json
 import pathlib
@@ -16,7 +16,9 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / "Quotes.lua"
 SKIP_TAGS = {"Politics", "Religion", "Social Justice", "War"}   # keep chat friendly
-MAX_LEN = 380                                                    # quote + author, in bytes
+MAX_CHARS = 120                                                  # quote text, so it reads at a glance
+MAX_SENTENCES = 2
+MAX_AUTHOR = 40
 PUNCT = {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "..."}
 
 
@@ -25,6 +27,11 @@ def clean(text):
         text = text.replace(k, v)
     text = text.replace("|", "/")
     return re.sub(r"\s+", " ", text).strip()
+
+
+def short_enough(text, author):
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text) if s]
+    return len(text) <= MAX_CHARS and len(sentences) <= MAX_SENTENCES and len(author) <= MAX_AUTHOR
 
 
 def lua_string(s):
@@ -39,7 +46,7 @@ def main():
     def add(text, author):
         text, author = clean(text), clean(author)
         key = text.lower()
-        if not text or key in seen or len((text + author).encode()) > MAX_LEN:
+        if not text or key in seen or not short_enough(text, author):
             return False
         seen.add(key)
         quotes.append((text, author))
