@@ -8,6 +8,7 @@ local log = ns.Logger("Core")
 
 -- The phrase, lower-cased. Chat lines are compared after trimming spaces and lower-casing.
 ns.TRIGGER = "oh tauren of the lake, give me your wisdom"
+ns.WHISPER_TRIGGER = "give me your wisdom"   -- a whisper is already addressed to you, so the short form is enough
 ns.DEFAULT_PREFIX = "The Tauren of the Lake speaks: "
 ns.KINDS = { "say", "yell", "party", "raid", "instance", "guild", "officer", "whisper", "channel" }
 
@@ -140,7 +141,8 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         if cmd == "" or cmd == "status" then
             Status()
         elseif cmd == "help" then
-            ns.Print("Anyone who says \"Oh Tauren of the Lake, Give me your wisdom\" gets a quote back in the same channel.")
+            ns.Print("Anyone who says \"Oh Tauren of the Lake, Give me your wisdom\" gets a quote back in the same channel."
+                .. " In a whisper to you, \"Give me your wisdom\" is enough.")
             for _, line in ipairs({
                 "/tol - status",
                 ("/tol on|off - listen for the phrase (now %s)"):format(OnOff(s.enabled)),

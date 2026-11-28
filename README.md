@@ -7,6 +7,8 @@ When anyone says **"Oh Tauren of the Lake, Give me your wisdom"** in chat, Taure
 
 Capital letters don't matter, but the words must be exactly the phrase (spaces around it are ignored).
 
+**In a whisper to you**, the short form is enough: **"Give me your wisdom"** gets a quote whispered back. In other channels the short form is ignored, since it could be meant for anyone.
+
 ## Use
 
 - `./install.sh` links this folder into WoW Forever's AddOns folder (once).

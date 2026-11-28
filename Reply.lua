@@ -42,9 +42,11 @@ local SendBNet = (C_BattleNet and C_BattleNet.SendWhisper) or BNSendWhisper
 ---------------------------------------------------------------------------
 -- The phrase
 ---------------------------------------------------------------------------
-function R.IsTrigger(text)
+-- The full phrase works everywhere; in a whisper to you, "give me your wisdom" alone works too.
+function R.IsTrigger(text, kind)
     if type(text) ~= "string" or ns.IsSecret(text) then return false end
-    return strtrim(ns.StripColors(text)):lower() == ns.TRIGGER
+    local said = strtrim(ns.StripColors(text)):lower()
+    return said == ns.TRIGGER or (kind == "whisper" and said == ns.WHISPER_TRIGGER)
 end
 
 ---------------------------------------------------------------------------
@@ -239,8 +241,9 @@ function R.Decide(req)
 end
 
 local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelBaseName, _, _, _, bnID)
-    if not ns.db or not R.IsTrigger(text) then return end
-    local kind, s = EVENTS[event], ns.db.settings
+    local kind = EVENTS[event]
+    if not ns.db or not R.IsTrigger(text, kind) then return end
+    local s = ns.db.settings
     ns.db.stats.asked = ns.db.stats.asked + 1
     log.info("%s asked in %s (%s)", tostring(sender), kind, event)
     if not s.enabled then log.info("Not answering: turned off") return end
