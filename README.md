@@ -38,6 +38,8 @@ If others in your group or guild run the addon too, only one of you answers. Whe
 - 88 original proverbs written for this addon (`tools/proverbs.txt`).
 - 1,670 from the [Quotable](https://github.com/quotable-io/data) collection (sourced from Wikiquote), cleaned for WoW chat. Quotes tagged Politics, Religion, Social Justice or War are left out.
 
+In chat every quote is signed "Tauren proverb" or "Tauren of the Lake" (picked at random), never by its real author: it's the lake speaking. The real authors stay in `Quotes.lua`, for credit.
+
 Add your own: add lines to `tools/proverbs.txt`, then rebuild:
 
 ```sh

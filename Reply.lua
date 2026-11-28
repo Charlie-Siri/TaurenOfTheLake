@@ -73,8 +73,11 @@ function R.NextQuote()
     return ns.Quotes[index], index
 end
 
+-- It's a game: every quote is signed by the lake, never by its real author (kept in Quotes.lua for credit only).
+local SIGNATURES = { "Tauren proverb", "Tauren of the Lake" }
+
 function R.Format(entry)
-    return ("%s\"%s\" - %s"):format(ns.db.settings.prefix or "", entry[1], entry[2])
+    return ("%s\"%s\" - %s"):format(ns.db.settings.prefix or "", entry[1], SIGNATURES[math.random(#SIGNATURES)])
 end
 
 -- Split into chat messages of at most 255 bytes, at spaces (never inside a UTF-8 character).
