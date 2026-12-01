@@ -5,9 +5,30 @@ When anyone says **"Oh Tauren of the Lake, Give me your wisdom"** in chat, Taure
 > [Moonhoof]: oh tauren of the lake, give me your wisdom
 > [You]: The Tauren of the Lake speaks: "The deepest lakes are the quietest." - Tauren proverb
 
-Capital letters don't matter, but the words must be exactly the phrase (spaces around it are ignored).
+Nobody has to type the exact phrase. A line counts as a request when it:
 
-**In a whisper to you**, the short form is enough: **"Give me your wisdom"** gets a quote whispered back. In other channels the short form is ignored, since it could be meant for anyone.
+- asks for **wisdom** (or a **proverb**), and
+- calls **the lake**: the word "lake", "TotL", or your character's name.
+
+So "lake, wisdom pls", "totl wisdom?", "Thunderhorn, give me your wisdom" and "tauren of the lake, wisdon plz" all work. Capital letters, punctuation and word order don't matter. A word of 5 or more letters can have one typo ("wisdon", "wsidom", "wizdom", "wisdoms").
+
+**In a whisper to you**, the lake is already being called, so asking is enough: "Give me your wisdom", "wisdom?" or "give me ur wisdom" gets a quote whispered back.
+
+These don't count as requests, so normal chat doesn't set the lake off:
+
+- lines longer than 15 words (12 in whispers), since those are conversation
+- thanks ("thanks for the wisdom!", "ty lake")
+- the addon's own greeting and answers, so two players who both run it don't keep answering each other
+
+The word lists and limits are at the top of `Core.lua` (`ns.ASK_WORDS`, `ns.CALL_WORDS`, `ns.THANKS_WORDS`, `ns.MAX_WORDS`).
+
+## Greeting a player
+
+Target a player and type `/tol greet` (or `/tol hello`). They get this whisper:
+
+> Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. Just reply with "Give me your wisdom".
+
+It works from a macro too. It won't whisper NPCs, yourself, or players of the other faction (the game can't deliver those whispers).
 
 ## Use
 
@@ -19,7 +40,8 @@ Capital letters don't matter, but the words must be exactly the phrase (spaces a
 | Command | What it does |
 | --- | --- |
 | `/tol` | Status: on or off, channels, cooldown, prefix, how many quotes were used |
-| `/tol on\|off` | Listen for the phrase (default on) |
+| `/tol on\|off` | Listen for requests (default on) |
+| `/tol greet` | Whisper your target how to ask you for wisdom (alias `/tol hello`) |
 | `/tol test` | Show a quote to you only |
 | `/tol speak` | Send the answer waiting for a click |
 | `/tol channel <name> on\|off` | Answer in `say`, `yell`, `party`, `raid`, `instance`, `guild`, `officer`, `whisper`, `channel` (all on by default) |
@@ -51,8 +73,9 @@ The build script drops quotes that are longer than 120 characters or 2 sentences
 
 ## Status
 
-v0.1.0, 2026-11-29. Passes the sandbox use cases `TaurenOfTheLake/party-wisdom`, `click-to-speak` and `one-answer`. **Not tested in game yet.** Check these first:
+v0.2.0, 2026-11-29: `/tol greet`, and requests match loosely instead of exactly. The request matching and `/tol greet` were tested with luajit and stand-ins for the WoW API calls. **Not tested in game yet.** Check these first:
 
 1. Does a party member's question get an answer in party chat?
 2. Does the Speak button send in /say? (If the client blocks it, `/tol log` shows the attempt.)
 3. With two copies in a group, does only one answer?
+4. Does `/tol greet` reach your target, including a player from another realm?

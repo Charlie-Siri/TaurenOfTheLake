@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Tauren of the Lake
-## Notes: When someone says "Oh Tauren of the Lake, Give me your wisdom" in chat, answers in the same channel with a wisdom quote. /tol
-## Version: 0.1.0
+## Notes: Ask "Oh Tauren of the Lake, give me your wisdom" (or just "lake, wisdom" - typos are fine) and it answers in the same channel with a wisdom quote. /tol
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: TaurenOfTheLakeDB, TaurenOfTheLakeLog
 

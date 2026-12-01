@@ -6,9 +6,14 @@ ns.name = addonName
 ns.title = "Tauren of the Lake"
 local log = ns.Logger("Core")
 
--- The phrase, lower-cased. Chat lines are compared after trimming spaces and lower-casing.
-ns.TRIGGER = "oh tauren of the lake, give me your wisdom"
-ns.WHISPER_TRIGGER = "give me your wisdom"   -- a whisper is already addressed to you, so the short form is enough
+-- What counts as a request (see R.IsTrigger in Reply.lua). Chat lines are lower-cased and their punctuation
+-- dropped, then split into words. Words of 5+ letters also match with one typo ("wisdon", "wsidom", "wisdoms").
+ns.ASK_WORDS = { "wisdom", "proverb" }   -- a request names one of these...
+ns.CALL_WORDS = { "lake", "totl" }       -- ...and, outside whispers, also calls the lake (or your character's name)
+ns.THANKS_WORDS = { "thanks", "thank", "thx", "thnx", "thanx", "ty", "tyvm", "tysm", "thankyou" }  -- "thanks for the wisdom" is not a new request
+ns.MAX_WORDS = { whisper = 12, public = 15 }   -- longer lines are conversation, not a request
+ns.GREETING = 'Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. '
+    .. 'Just reply with "Give me your wisdom".'
 ns.DEFAULT_PREFIX = "The Tauren of the Lake speaks: "
 ns.KINDS = { "say", "yell", "party", "raid", "instance", "guild", "officer", "whisper", "channel" }
 
@@ -141,11 +146,12 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         if cmd == "" or cmd == "status" then
             Status()
         elseif cmd == "help" then
-            ns.Print("Anyone who says \"Oh Tauren of the Lake, Give me your wisdom\" gets a quote back in the same channel."
-                .. " In a whisper to you, \"Give me your wisdom\" is enough.")
+            ns.Print("Ask for \"wisdom\" and name the lake (\"Oh Tauren of the Lake, give me your wisdom\", \"lake, wisdom pls\")"
+                .. " to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough.")
             for _, line in ipairs({
                 "/tol - status",
-                ("/tol on|off - listen for the phrase (now %s)"):format(OnOff(s.enabled)),
+                ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),
+                "/tol greet - whisper your target how to ask you for wisdom",
                 "/tol test - show a quote to you only",
                 "/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)",
                 "/tol channel <name> on|off - " .. table.concat(ns.KINDS, ", "),
@@ -155,7 +161,9 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
             }) do print("  " .. line) end
         elseif cmd == "on" or cmd == "off" then
             s.enabled = cmd == "on"
-            ns.Print("Listening for the phrase: %s.", OnOff(s.enabled))
+            ns.Print("Listening for requests: %s.", OnOff(s.enabled))
+        elseif cmd == "greet" or cmd == "hello" then
+            ns.Reply.Greet()
         elseif cmd == "test" then
             ns.Reply.Preview()
         elseif cmd == "speak" then

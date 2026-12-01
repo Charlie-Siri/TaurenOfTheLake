@@ -39,14 +39,82 @@ local SendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 local SendAddon = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
 local SendBNet = (C_BattleNet and C_BattleNet.SendWhisper) or BNSendWhisper
 
+-- It's a game: every quote is signed by the lake, never by its real author (kept in Quotes.lua for credit only).
+local SIGNATURES = { "Tauren proverb", "Tauren of the Lake" }
+
 ---------------------------------------------------------------------------
--- The phrase
+-- Requests
 ---------------------------------------------------------------------------
--- The full phrase works everywhere; in a whisper to you, "give me your wisdom" alone works too.
+-- Typing the exact phrase is slow, so a request only needs the right words, in any order, with typos:
+--   * in a whisper to you: a word from ns.ASK_WORDS ("wisdom pls", "give me ur wisdon?")
+--   * elsewhere: that, plus a word from ns.CALL_WORDS or your character's name ("lake, wisdom!", "Moonhoof, wisdom?")
+-- Not requests: lines longer than ns.MAX_WORDS, thanks ("thx for the wisdom"), and the addon's own greeting
+-- and answers (otherwise two copies of the addon could keep answering each other).
+
+-- Words, lower-cased, without punctuation. Bytes of non-English letters are kept as they are.
+local function Words(text)
+    local words = {}
+    for w in (ns.StripColors(text):lower():gsub("[%p%c]", " ")):gmatch("%S+") do words[#words + 1] = w end
+    return words
+end
+R.Words = Words
+
+-- Edit distance (optimal string alignment: a swap of two neighbouring letters counts as one edit).
+local function Distance(a, b)
+    local la, lb = #a, #b
+    if math.abs(la - lb) > 1 then return 2 end
+    local before, prev = nil, {}
+    for j = 0, lb do prev[j] = j end
+    for i = 1, la do
+        local cur, ca = { [0] = i }, a:byte(i)
+        for j = 1, lb do
+            local cb = b:byte(j)
+            local d = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca == cb and 0 or 1))
+            if before and j > 1 and ca == b:byte(j - 1) and a:byte(i - 1) == cb then d = math.min(d, before[j - 2] + 1) end
+            cur[j] = d
+        end
+        before, prev = prev, cur
+    end
+    return prev[lb]
+end
+
+-- Short words must match exactly; 5+ letters allow one typo.
+local function Like(word, list)
+    for _, key in ipairs(list) do
+        if word == key or (#key >= 5 and Distance(word, key) <= 1) then return true end
+    end
+    return false
+end
+
+local function EndsWith(s, tail) return tail ~= "" and s:sub(-#tail) == tail end
+
+-- The addon's own greeting or answer, as sent by this copy or another one.
+local function IsOwnText(text)
+    local t = strtrim(ns.StripColors(text)):lower()
+    if t == ns.GREETING:lower() then return true end
+    for _, sig in ipairs(SIGNATURES) do
+        if EndsWith(t, ('" - ' .. sig):lower()) then return true end
+    end
+    for _, prefix in ipairs({ ns.DEFAULT_PREFIX, ns.db and ns.db.settings.prefix or "" }) do
+        prefix = strtrim(prefix):lower()
+        if prefix ~= "" and t:sub(1, #prefix) == prefix then return true end
+    end
+    return false
+end
+
 function R.IsTrigger(text, kind)
-    if type(text) ~= "string" or ns.IsSecret(text) then return false end
-    local said = strtrim(ns.StripColors(text)):lower()
-    return said == ns.TRIGGER or (kind == "whisper" and said == ns.WHISPER_TRIGGER)
+    if type(text) ~= "string" or ns.IsSecret(text) or IsOwnText(text) then return false end
+    local words = Words(text)
+    local limit = kind == "whisper" and ns.MAX_WORDS.whisper or ns.MAX_WORDS.public
+    if #words == 0 or #words > limit then return false end
+    local me = ns.ShortName(UnitName("player"))
+    local asks, called = false, kind == "whisper"
+    for _, w in ipairs(words) do
+        if Like(w, ns.THANKS_WORDS) then return false end
+        asks = asks or Like(w, ns.ASK_WORDS)
+        called = called or Like(w, ns.CALL_WORDS) or (me ~= "" and w == me)
+    end
+    return asks and called
 end
 
 ---------------------------------------------------------------------------
@@ -72,9 +140,6 @@ function R.NextQuote()
     local index = db.deck[db.deckPos]
     return ns.Quotes[index], index
 end
-
--- It's a game: every quote is signed by the lake, never by its real author (kept in Quotes.lua for credit only).
-local SIGNATURES = { "Tauren proverb", "Tauren of the Lake" }
 
 function R.Format(entry)
     return ("%s\"%s\" - %s"):format(ns.db.settings.prefix or "", entry[1], SIGNATURES[math.random(#SIGNATURES)])
@@ -299,6 +364,20 @@ ns.Listen("LOADED", function()
     _G["BINDING_NAME_CLICK TaurenOfTheLakeSpeakButton:LeftButton"] = "Speak the waiting wisdom"
     if not panel then BuildPanel() end
 end)
+
+-- /tol greet: whisper the current target how to ask for wisdom. Whispers need no click, so this works from a macro too.
+function R.Greet()
+    if not UnitExists("target") then ns.Print("Target a player first, then /tol greet.") return end
+    local name, realm = UnitName("target")
+    if not UnitIsPlayer("target") then ns.Print("%s is not a player.", tostring(name)) return end
+    if UnitIsUnit("target", "player") then ns.Print("The lake already knows its own wisdom.") return end
+    local theirs, mine = UnitFactionGroup("target"), UnitFactionGroup("player")
+    if theirs and mine and theirs ~= mine then ns.Print("%s is %s: whispers can't reach the other faction.", name, theirs) return end
+    if realm and realm ~= "" then name = name .. "-" .. realm end
+    SendChat(ns.GREETING, "WHISPER", nil, name)
+    log.info("Greeted %s", name)
+    ns.Print("Whispered %s how to ask for your wisdom.", name)
+end
 
 function R.Preview()
     local lines = R.Split(R.Format(R.NextQuote()))
