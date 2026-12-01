@@ -14,6 +14,18 @@ So "lake, wisdom pls", "totl wisdom?", "Thunderhorn, give me your wisdom" and "t
 
 **In a whisper to you**, the lake is already being called, so asking is enough: "Give me your wisdom", "wisdom?" or "give me ur wisdom" gets a quote whispered back.
 
+## Spanish and Portuguese
+
+Ask in Spanish or Portuguese and the answer comes in that language, from quotes **written** in it (never translated):
+
+| Language | Ask with | Calls the lake | Answer |
+| --- | --- | --- | --- |
+| English | wisdom, proverb | lake, TotL, your name | The Tauren of the Lake speaks: "..." - Tauren proverb |
+| Spanish | sabiduría, proverbio, refrán | lago, TotL, your name | El Tauren del Lago dice: "..." - Proverbio tauren |
+| Portuguese | sabedoria, provérbio, ditado | lago, TotL, your name | O Tauren do Lago diz: "..." - Provérbio tauren |
+
+So "Dame tu sabiduría" (whisper), "¿Lago, sabiduría?" and "lago, sabedoria!" all work. Accents are optional ("sabiduria") and one typo is fine. "Gracias", "obrigado" and "valeu" count as thanks, not requests. "Proverbio" is the same word in Spanish and Portuguese: it gets the language you last greeted that player in (`/tol greet es|pt`), Spanish otherwise.
+
 These don't count as requests, so normal chat doesn't set the lake off:
 
 - lines longer than 15 words (12 in whispers), since those are conversation
@@ -28,6 +40,13 @@ Target a player and type `/tol greet` (or `/tol hello`). They get this whisper:
 
 > Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. Just reply with "Give me your wisdom".
 
+Add a language for players who speak Spanish or Portuguese. Without one it's English.
+
+- `/tol greet es`: Hola, soy tu Tauren del Lago. Pídeme sabiduría cuando quieras: solo responde "Dame tu sabiduría".
+- `/tol greet pt`: Olá, eu sou o seu Tauren do Lago. Peça a minha sabedoria quando quiser: é só responder "Me dê sua sabedoria".
+
+Names work too (`/tol greet spanish`, `/tol greet português`).
+
 It works from a macro too. It won't whisper NPCs, yourself, or players of the other faction (the game can't deliver those whispers).
 
 ## Use
@@ -41,12 +60,12 @@ It works from a macro too. It won't whisper NPCs, yourself, or players of the ot
 | --- | --- |
 | `/tol` | Status: on or off, channels, cooldown, prefix, how many quotes were used |
 | `/tol on\|off` | Listen for requests (default on) |
-| `/tol greet` | Whisper your target how to ask you for wisdom (alias `/tol hello`) |
-| `/tol test` | Show a quote to you only |
+| `/tol greet [en\|es\|pt]` | Whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese (alias `/tol hello`) |
+| `/tol test [en\|es\|pt]` | Show a quote to you only (English by default) |
 | `/tol speak` | Send the answer waiting for a click |
 | `/tol channel <name> on\|off` | Answer in `say`, `yell`, `party`, `raid`, `instance`, `guild`, `officer`, `whisper`, `channel` (all on by default) |
 | `/tol cooldown <0-120>` | Seconds between two answers (default 8), so nobody can spam you into a chat mute |
-| `/tol prefix <text>\|off\|default` | Text before each quote (default "The Tauren of the Lake speaks: ") |
+| `/tol prefix <text>\|off\|default` | Text before each quote. Default: "The Tauren of the Lake speaks: " (and the Spanish and Portuguese versions for those answers). A custom prefix is used for every language |
 | `/tol log [n]`, `level`, `echo`, `clear` | The action log (also in `WTF/Account/<ACCOUNT>/SavedVariables/TaurenOfTheLake.lua`) |
 
 ## Several copies in one group
@@ -55,27 +74,47 @@ If others in your group or guild run the addon too, only one of you answers. Whe
 
 ## The quotes
 
-1,758 short quotes in `Quotes.lua` (at most 120 characters and 2 sentences, so every answer is one easy-to-read chat line), shuffled into a deck that is saved between sessions, so none repeats until all have been used.
+Each language has its own shuffled deck, saved between sessions: no quote repeats until all of that language's quotes were used.
+
+**English:** 1,758 short quotes in `Quotes.lua` (at most 120 characters and 2 sentences, so every answer is one easy-to-read chat line), shuffled into a deck that is saved between sessions, so none repeats until all have been used.
 
 - 88 original proverbs written for this addon (`tools/proverbs.txt`).
 - 1,670 from the [Quotable](https://github.com/quotable-io/data) collection (sourced from Wikiquote), cleaned for WoW chat. Quotes tagged Politics, Religion, Social Justice or War are left out.
 
-In chat every quote is signed "Tauren proverb" or "Tauren of the Lake" (picked at random), never by its real author: it's the lake speaking. The real authors stay in `Quotes.lua`, for credit.
+**Spanish:** 204 quotes in `Quotes_es.lua`, from `tools/quotes_es.txt`:
 
-Add your own: add lines to `tools/proverbs.txt`, then rebuild:
+- 142 well-known refranes ("Más vale tarde que nunca", "Camarón que se duerme, se lo lleva la corriente"). Each one was checked against [Spanish Wikiquote's refranes pages](https://es.wikiquote.org/wiki/Refranes_en_espa%C3%B1ol).
+- 62 short quotes by Spanish-language writers (all public domain), from their Wikiquote pages: Baltasar Gracián, Miguel de Cervantes, Antonio Machado, Miguel de Unamuno, José Martí.
+
+**Portuguese:** 165 quotes in `Quotes_pt.lua`, from `tools/quotes_pt.txt`:
+
+- 133 well-known provérbios ("Água mole em pedra dura, tanto bate até que fura", "Devagar se vai ao longe"). Each one was checked against Portuguese Wikiquote's [Provérbios portugueses](https://pt.wikiquote.org/wiki/Prov%C3%A9rbios_portugueses), [Provérbios em Português](https://pt.wikiquote.org/wiki/Prov%C3%A9rbios_em_Portugu%C3%AAs) and [Provérbios brasileiros](https://pt.wikiquote.org/wiki/Prov%C3%A9rbios_brasileiros) pages.
+- 32 short quotes by Portuguese-language writers (all public domain): Fernando Pessoa, Machado de Assis, Luís de Camões, Eça de Queirós, Rui Barbosa.
+
+As in English, religious, political, crude and violent sayings were left out.
+
+In chat every quote is signed by the lake in its own language ("Tauren proverb" / "Tauren of the Lake", "Proverbio tauren" / "El Tauren del Lago", "Provérbio tauren" / "O Tauren do Lago"), never by its real author: it's the lake speaking. The real authors stay in the Quotes files, for credit.
+
+Add your own: add lines to `tools/proverbs.txt` (English) or `tools/quotes_es.txt` / `tools/quotes_pt.txt` (`text | author`), then rebuild:
 
 ```sh
+python3 tools/build_quotes.py                    # Spanish and Portuguese
 curl -sSLo /tmp/quotes.json https://raw.githubusercontent.com/quotable-io/data/master/data/quotes.json
-python3 tools/build_quotes.py /tmp/quotes.json
+python3 tools/build_quotes.py /tmp/quotes.json   # all three
 ```
 
 The build script drops quotes that are longer than 120 characters or 2 sentences. A very long custom prefix could still push a reply past 255 bytes; it is then split into two chat messages at a space.
 
 ## Status
 
-v0.2.0, 2026-11-29: `/tol greet`, and requests match loosely instead of exactly. The request matching and `/tol greet` were tested with luajit and stand-ins for the WoW API calls. **Not tested in game yet.** Check these first:
+v0.3.0, 2026-12-02: Spanish and Portuguese (`/tol greet es|pt`, requests and quotes in those languages). Tested offline (`luajit tests/languages.lua`, 47 checks with stand-ins for the WoW API) and in the addon sandbox (use cases `TaurenOfTheLake/languages`, `party-wisdom`, `click-to-speak`, `one-answer`).
+
+v0.2.0, 2026-11-29: `/tol greet`, and requests match loosely instead of exactly.
+
+**Not tested in game yet.** Check these first:
 
 1. Does a party member's question get an answer in party chat?
 2. Does the Speak button send in /say? (If the client blocks it, `/tol log` shows the attempt.)
 3. With two copies in a group, does only one answer?
 4. Does `/tol greet` reach your target, including a player from another realm?
+5. Do accented letters (á, ç, ã) show correctly in whispers sent and received, and does "sabiduría" typed in game get a Spanish answer?

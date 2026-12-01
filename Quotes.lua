@@ -2,7 +2,8 @@
 -- Sources: original proverbs (tools/proverbs.txt) and the Quotable collection
 -- (https://github.com/quotable-io/data, quotes from Wikiquote).
 local _, ns = ...
-ns.Quotes = {
+ns.QuoteSets = ns.QuoteSets or {}
+ns.QuoteSets.en = {
     {"The river does not argue with the stone; it simply goes around.", "Tauren proverb"},
     {"Listen to the wind before you speak to the herd.", "Tauren proverb"},
     {"A kodo that runs from every shadow never reaches water.", "Tauren proverb"},
@@ -1762,3 +1763,4 @@ ns.Quotes = {
     {"We don't know a millionth of one percent about anything.", "Thomas Edison"},
     {"Genius is one per cent inspiration, ninety-nine per cent perspiration.", "Thomas Edison"},
 }
+ns.Quotes = ns.QuoteSets.en

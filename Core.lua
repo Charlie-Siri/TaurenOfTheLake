@@ -6,15 +6,45 @@ ns.name = addonName
 ns.title = "Tauren of the Lake"
 local log = ns.Logger("Core")
 
--- What counts as a request (see R.IsTrigger in Reply.lua). Chat lines are lower-cased and their punctuation
--- dropped, then split into words. Words of 5+ letters also match with one typo ("wisdon", "wsidom", "wisdoms").
-ns.ASK_WORDS = { "wisdom", "proverb" }   -- a request names one of these...
-ns.CALL_WORDS = { "lake", "totl" }       -- ...and, outside whispers, also calls the lake (or your character's name)
-ns.THANKS_WORDS = { "thanks", "thank", "thx", "thnx", "thanx", "ty", "tyvm", "tysm", "thankyou" }  -- "thanks for the wisdom" is not a new request
+-- Languages. A request's words pick the language of the answer ("wisdom" English, "sabiduría" Spanish, "sabedoria"
+-- Portuguese), and each language has its own quotes: proverbs and writers of that language, never translations.
+ns.LANGS = { "en", "es", "pt" }
+ns.LANG = {
+    en = {
+        name = "English",
+        ask = { "wisdom", "proverb" },
+        greeting = 'Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. '
+            .. 'Just reply with "Give me your wisdom".',
+        prefix = "The Tauren of the Lake speaks: ",
+        signatures = { "Tauren proverb", "Tauren of the Lake" },
+    },
+    es = {
+        name = "Spanish",
+        ask = { "sabiduria", "proverbio", "refran" },
+        greeting = 'Hola, soy tu Tauren del Lago. Pídeme sabiduría cuando quieras: solo responde "Dame tu sabiduría".',
+        prefix = "El Tauren del Lago dice: ",
+        signatures = { "Proverbio tauren", "El Tauren del Lago" },
+    },
+    pt = {
+        name = "Portuguese",
+        ask = { "sabedoria", "proverbio", "ditado" },
+        greeting = 'Olá, eu sou o seu Tauren do Lago. Peça a minha sabedoria quando quiser: é só responder "Me dê sua sabedoria".',
+        prefix = "O Tauren do Lago diz: ",
+        signatures = { "Provérbio tauren", "O Tauren do Lago" },
+    },
+}
+-- /tol greet <lang> also takes these names.
+ns.LANG_ALIASES = { english = "en", eng = "en", ingles = "en", spanish = "es", espanol = "es", esp = "es",
+    castellano = "es", portuguese = "pt", portugues = "pt", por = "pt", br = "pt", ptbr = "pt", ["pt-br"] = "pt" }
+
+-- What counts as a request (see R.IsTrigger in Reply.lua). Chat lines are lower-cased, accents and punctuation
+-- dropped, then split into words. Words of 5+ letters also match with one typo ("wisdon", "wsidom", "sabiduira").
+ns.CALL_WORDS = { "lake", "lago", "totl" }   -- outside whispers a request also calls the lake (or your character's name)
+ns.THANKS_WORDS = { "thanks", "thank", "thx", "thnx", "thanx", "ty", "tyvm", "tysm", "thankyou",   -- "thanks for the
+    "gracias", "grax", "obrigado", "obrigada", "brigado", "valeu", "vlw" }                       -- wisdom" isn't a request
 ns.MAX_WORDS = { whisper = 12, public = 15 }   -- longer lines are conversation, not a request
-ns.GREETING = 'Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. '
-    .. 'Just reply with "Give me your wisdom".'
-ns.DEFAULT_PREFIX = "The Tauren of the Lake speaks: "
+ns.GREETING = ns.LANG.en.greeting
+ns.DEFAULT_PREFIX = ns.LANG.en.prefix   -- the setting's default; with it, each language uses its own prefix
 ns.KINDS = { "say", "yell", "party", "raid", "instance", "guild", "officer", "whisper", "channel" }
 
 local DB_DEFAULTS = {
@@ -27,7 +57,8 @@ local DB_DEFAULTS = {
             officer = true, whisper = true, channel = true },
         point = { "TOP", "TOP", 0, -140 },
     },
-    deck = {}, deckPos = 0, deckSize = 0,   -- shuffled quote order: no repeats until every quote was used
+    decks = {},      -- [lang] = { order = {...}, pos, size }: shuffled quotes, none repeats until all were used
+    greeted = {},    -- [short name] = language they were greeted in (breaks ties like "proverbio", es or pt)
     stats = { answers = 0, asked = 0 },
 }
 
@@ -92,6 +123,35 @@ end
 
 function ns.IsMe(name) return ns.ShortName(name) == ns.ShortName(UnitName("player")) end
 
+-- "en", "es", "pt" from a code or a name ("es", "spanish", "Español"), or nil.
+function ns.ParseLang(text)
+    local t = ns.Fold(strtrim(text or ""):lower())
+    if ns.LANG[t] then return t end
+    return ns.LANG_ALIASES[t]
+end
+
+-- "en 1758, es 412, pt 390"
+function ns.QuoteCounts()
+    local parts = {}
+    for _, lang in ipairs(ns.LANGS) do parts[#parts + 1] = ("%s %d"):format(lang, #(ns.QuoteSets[lang] or {})) end
+    return table.concat(parts, ", ")
+end
+
+-- Lower-case accented letters (UTF-8) as plain ones, and drop the Spanish opening marks, so "Sabiduría" and
+-- "sabiduria" are the same word. Upper-case accented letters are lowered first.
+local FOLD = {
+    ["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a", ["é"] = "e", ["ê"] = "e", ["è"] = "e", ["ë"] = "e",
+    ["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i", ["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
+    ["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ñ"] = "n", ["ç"] = "c",
+    ["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a", ["É"] = "e", ["Ê"] = "e", ["È"] = "e", ["Ë"] = "e",
+    ["Í"] = "i", ["Ì"] = "i", ["Î"] = "i", ["Ï"] = "i", ["Ó"] = "o", ["Ò"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ö"] = "o",
+    ["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u", ["Ñ"] = "n", ["Ç"] = "c",
+    ["¿"] = " ", ["¡"] = " ", ["«"] = " ", ["»"] = " ",
+}
+function ns.Fold(text)
+    return (text:gsub("[\195\194][\128-\191]", FOLD))
+end
+
 ---------------------------------------------------------------------------
 -- Loading
 ---------------------------------------------------------------------------
@@ -107,10 +167,15 @@ ns.On("ADDON_LOADED", function(_, name)
     TaurenOfTheLakeDB = TaurenOfTheLakeDB or {}
     ApplyDefaults(TaurenOfTheLakeDB, DB_DEFAULTS)
     ns.db = TaurenOfTheLakeDB
+    if ns.db.deck then   -- v0.2 kept one English deck
+        ns.db.decks.en = { order = ns.db.deck, pos = ns.db.deckPos or 0, size = ns.db.deckSize or 0 }
+        ns.db.deck, ns.db.deckPos, ns.db.deckSize = nil, nil, nil
+        log.info("Moved the saved quote deck to decks.en")
+    end
     local s = ns.db.settings
-    log.info("Loaded %s %s: %d quotes, enabled %s, cooldown %ds, client %s", addonName,
+    log.info("Loaded %s %s: %s quotes, enabled %s, cooldown %ds, client %s", addonName,
         tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version") or "?"),
-        #ns.Quotes, tostring(s.enabled), s.cooldown, tostring((select(1, GetBuildInfo()))))
+        ns.QuoteCounts(), tostring(s.enabled), s.cooldown, tostring((select(1, GetBuildInfo()))))
     ns.Fire("LOADED")
 end)
 
@@ -128,8 +193,8 @@ end
 
 local function Status()
     local s, db = ns.db.settings, ns.db
-    ns.Print("%s. %d quotes (%d used this round). Answered %d of %d requests.",
-        s.enabled and "|cff40ff40Listening|r" or "|cffff4040Off|r", #ns.Quotes, db.deckPos, db.stats.answers, db.stats.asked)
+    ns.Print("%s. Quotes: %s. Answered %d of %d requests.",
+        s.enabled and "|cff40ff40Listening|r" or "|cffff4040Off|r", ns.QuoteCounts(), db.stats.answers, db.stats.asked)
     print(("  Channels: %s"):format(ChannelList()))
     print(("  Cooldown: %d s. Prefix: %s"):format(s.cooldown, s.prefix == "" and "(none)" or ('"' .. s.prefix .. '"')))
     if ns.Reply.pending then print("  Waiting for your click to answer in " .. ns.Reply.pending.label .. " (/tol speak).") end
@@ -143,16 +208,18 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         cmd = cmd:lower()
         local s = ns.db.settings
         log.info("Command: /tol %s", msg or "")
+        local lang = ns.ParseLang(rest)
         if cmd == "" or cmd == "status" then
             Status()
         elseif cmd == "help" then
             ns.Print("Ask for \"wisdom\" and name the lake (\"Oh Tauren of the Lake, give me your wisdom\", \"lake, wisdom pls\")"
-                .. " to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough.")
+                .. " to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough."
+                .. " \"Sabiduría\" gets a Spanish quote, \"sabedoria\" a Portuguese one.")
             for _, line in ipairs({
                 "/tol - status",
                 ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),
-                "/tol greet - whisper your target how to ask you for wisdom",
-                "/tol test - show a quote to you only",
+                "/tol greet [en|es|pt] - whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese",
+                "/tol test [en|es|pt] - show a quote to you only",
                 "/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)",
                 "/tol channel <name> on|off - " .. table.concat(ns.KINDS, ", "),
                 ("/tol cooldown <0-120> - seconds between two answers (now %d)"):format(s.cooldown),
@@ -162,10 +229,14 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         elseif cmd == "on" or cmd == "off" then
             s.enabled = cmd == "on"
             ns.Print("Listening for requests: %s.", OnOff(s.enabled))
-        elseif cmd == "greet" or cmd == "hello" then
-            ns.Reply.Greet()
-        elseif cmd == "test" then
-            ns.Reply.Preview()
+        elseif cmd == "greet" or cmd == "hello" or cmd == "test" then
+            if rest ~= "" and not lang then
+                ns.Print("Unknown language \"%s\". Use /tol %s en, es or pt (English if you leave it out).", rest, cmd)
+            elseif cmd == "test" then
+                ns.Reply.Preview(lang or "en")
+            else
+                ns.Reply.Greet(lang or "en")
+            end
         elseif cmd == "speak" then
             ns.Reply.SpeakPending()
         elseif cmd == "channel" or cmd == "channels" then

@@ -39,22 +39,22 @@ local SendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 local SendAddon = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
 local SendBNet = (C_BattleNet and C_BattleNet.SendWhisper) or BNSendWhisper
 
--- It's a game: every quote is signed by the lake, never by its real author (kept in Quotes.lua for credit only).
-local SIGNATURES = { "Tauren proverb", "Tauren of the Lake" }
+-- It's a game: every quote is signed by the lake (ns.LANG[lang].signatures), never by its real author (kept in the
+-- Quotes files for credit only).
 
 ---------------------------------------------------------------------------
 -- Requests
 ---------------------------------------------------------------------------
 -- Typing the exact phrase is slow, so a request only needs the right words, in any order, with typos:
---   * in a whisper to you: a word from ns.ASK_WORDS ("wisdom pls", "give me ur wisdon?")
+--   * in a whisper to you: an ask word of any language ("wisdom pls", "give me ur wisdon?", "dame tu sabiduría")
 --   * elsewhere: that, plus a word from ns.CALL_WORDS or your character's name ("lake, wisdom!", "Moonhoof, wisdom?")
 -- Not requests: lines longer than ns.MAX_WORDS, thanks ("thx for the wisdom"), and the addon's own greeting
 -- and answers (otherwise two copies of the addon could keep answering each other).
 
--- Words, lower-cased, without punctuation. Bytes of non-English letters are kept as they are.
+-- Words, lower-cased, accents folded ("Sabiduría" -> "sabiduria"), without punctuation.
 local function Words(text)
     local words = {}
-    for w in (ns.StripColors(text):lower():gsub("[%p%c]", " ")):gmatch("%S+") do words[#words + 1] = w end
+    for w in (ns.Fold(ns.StripColors(text):lower()):gsub("[%p%c]", " ")):gmatch("%S+") do words[#words + 1] = w end
     return words
 end
 R.Words = Words
@@ -88,33 +88,50 @@ end
 
 local function EndsWith(s, tail) return tail ~= "" and s:sub(-#tail) == tail end
 
--- The addon's own greeting or answer, as sent by this copy or another one.
+-- The addon's own greeting or answer, in any language, as sent by this copy or another one.
 local function IsOwnText(text)
-    local t = strtrim(ns.StripColors(text)):lower()
-    if t == ns.GREETING:lower() then return true end
-    for _, sig in ipairs(SIGNATURES) do
-        if EndsWith(t, ('" - ' .. sig):lower()) then return true end
+    local t = ns.Fold(strtrim(ns.StripColors(text)):lower())
+    local prefixes = { ns.db and ns.db.settings.prefix or "" }
+    for _, lang in ipairs(ns.LANGS) do
+        local L = ns.LANG[lang]
+        if t == ns.Fold(L.greeting:lower()) then return true end
+        for _, sig in ipairs(L.signatures) do
+            if EndsWith(t, ns.Fold(('" - ' .. sig):lower())) then return true end
+        end
+        prefixes[#prefixes + 1] = L.prefix
     end
-    for _, prefix in ipairs({ ns.DEFAULT_PREFIX, ns.db and ns.db.settings.prefix or "" }) do
-        prefix = strtrim(prefix):lower()
+    for _, prefix in ipairs(prefixes) do
+        prefix = ns.Fold(strtrim(prefix):lower())
         if prefix ~= "" and t:sub(1, #prefix) == prefix then return true end
     end
     return false
 end
 
-function R.IsTrigger(text, kind)
+-- Is this line a request, and in which language? Returns true and "en"/"es"/"pt", or false.
+-- An ask word shared by two languages ("proverbio": es and pt) goes to the language the sender was greeted in,
+-- else to the first of them in ns.LANGS.
+function R.IsTrigger(text, kind, sender)
     if type(text) ~= "string" or ns.IsSecret(text) or IsOwnText(text) then return false end
     local words = Words(text)
     local limit = kind == "whisper" and ns.MAX_WORDS.whisper or ns.MAX_WORDS.public
     if #words == 0 or #words > limit then return false end
     local me = ns.ShortName(UnitName("player"))
-    local asks, called = false, kind == "whisper"
+    local langs, called = {}, kind == "whisper"
     for _, w in ipairs(words) do
         if Like(w, ns.THANKS_WORDS) then return false end
-        asks = asks or Like(w, ns.ASK_WORDS)
+        for _, lang in ipairs(ns.LANGS) do
+            if Like(w, ns.LANG[lang].ask) then langs[lang] = (langs[lang] or 0) + 1 end
+        end
         called = called or Like(w, ns.CALL_WORDS) or (me ~= "" and w == me)
     end
-    return asks and called
+    if not called or not next(langs) then return false end
+    local best, greeted = nil, ns.db and ns.db.greeted[ns.ShortName(sender)]
+    for _, lang in ipairs(ns.LANGS) do
+        if langs[lang] and (not best or langs[lang] > langs[best] or (langs[lang] == langs[best] and lang == greeted)) then
+            best = lang
+        end
+    end
+    return true, best
 end
 
 ---------------------------------------------------------------------------
@@ -130,19 +147,28 @@ local function Shuffle(n)
     return deck
 end
 
-function R.NextQuote()
-    local db, n = ns.db, #ns.Quotes
-    if db.deckSize ~= n or #db.deck ~= n or db.deckPos >= n then
-        db.deck, db.deckPos, db.deckSize = Shuffle(n), 0, n
-        log.info("Shuffled %d quotes", n)
+-- Each language has its own deck.
+function R.NextQuote(lang)
+    lang = ns.QuoteSets[lang] and lang or "en"
+    local quotes = ns.QuoteSets[lang]
+    local n = #quotes
+    local d = ns.db.decks[lang]
+    if not d or d.size ~= n or #d.order ~= n or d.pos >= n then
+        d = { order = Shuffle(n), pos = 0, size = n }
+        ns.db.decks[lang] = d
+        log.info("Shuffled %d %s quotes", n, ns.LANG[lang].name)
     end
-    db.deckPos = db.deckPos + 1
-    local index = db.deck[db.deckPos]
-    return ns.Quotes[index], index
+    d.pos = d.pos + 1
+    local index = d.order[d.pos]
+    return quotes[index], index
 end
 
-function R.Format(entry)
-    return ("%s\"%s\" - %s"):format(ns.db.settings.prefix or "", entry[1], SIGNATURES[math.random(#SIGNATURES)])
+-- The default prefix setting means "each language's own prefix"; a custom prefix (or none) is used as it is.
+function R.Format(entry, lang)
+    local L = ns.LANG[lang] or ns.LANG.en
+    local prefix = ns.db.settings.prefix or ""
+    if prefix == ns.DEFAULT_PREFIX then prefix = L.prefix end
+    return ("%s\"%s\" - %s"):format(prefix, entry[1], L.signatures[math.random(#L.signatures)])
 end
 
 -- Split into chat messages of at most 255 bytes, at spaces (never inside a UTF-8 character).
@@ -268,8 +294,8 @@ end
 -- Answering
 ---------------------------------------------------------------------------
 function R.Answer(req)
-    local entry = R.NextQuote()
-    local lines = R.Split(R.Format(entry))
+    local entry = R.NextQuote(req.lang)
+    local lines = R.Split(R.Format(entry, req.lang))
     if NeedsClick(req.kind) then R.SetPending(req, lines) else Send(req, lines) end
 end
 
@@ -310,10 +336,12 @@ end
 
 local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelBaseName, _, _, _, bnID)
     local kind = EVENTS[event]
-    if not ns.db or not R.IsTrigger(text, kind) then return end
+    if not ns.db then return end
+    local isRequest, lang = R.IsTrigger(text, kind, sender)
+    if not isRequest then return end
     local s = ns.db.settings
     ns.db.stats.asked = ns.db.stats.asked + 1
-    log.info("%s asked in %s (%s)", tostring(sender), kind, event)
+    log.info("%s asked in %s (%s), %s", tostring(sender), kind, event, ns.LANG[lang].name)
     if not s.enabled then log.info("Not answering: turned off") return end
     if not s.channels[kind] then log.info("Not answering: %s is turned off", kind) return end
     local now = GetTime()
@@ -323,7 +351,7 @@ local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelB
     end
     R.lastAnswer = now
 
-    local req = { kind = kind, sender = sender, at = now, label = LABEL[kind] }
+    local req = { kind = kind, sender = sender, at = now, label = LABEL[kind], lang = lang }
     if kind == "channel" then
         req.channelIndex = channelIndex
         req.label = ("channel %s (%s)"):format(tostring(channelIndex), tostring(channelBaseName or "?"))
@@ -365,8 +393,11 @@ ns.Listen("LOADED", function()
     if not panel then BuildPanel() end
 end)
 
--- /tol greet: whisper the current target how to ask for wisdom. Whispers need no click, so this works from a macro too.
-function R.Greet()
+-- /tol greet [lang]: whisper the current target how to ask for wisdom, in that language. Whispers need no click, so
+-- this works from a macro too. The language is remembered for that player (it settles words shared by two languages).
+local MAX_GREETED = 300
+function R.Greet(lang)
+    lang = ns.LANG[lang] and lang or "en"
     if not UnitExists("target") then ns.Print("Target a player first, then /tol greet.") return end
     local name, realm = UnitName("target")
     if not UnitIsPlayer("target") then ns.Print("%s is not a player.", tostring(name)) return end
@@ -374,13 +405,19 @@ function R.Greet()
     local theirs, mine = UnitFactionGroup("target"), UnitFactionGroup("player")
     if theirs and mine and theirs ~= mine then ns.Print("%s is %s: whispers can't reach the other faction.", name, theirs) return end
     if realm and realm ~= "" then name = name .. "-" .. realm end
-    SendChat(ns.GREETING, "WHISPER", nil, name)
-    log.info("Greeted %s", name)
-    ns.Print("Whispered %s how to ask for your wisdom.", name)
+    SendChat(ns.LANG[lang].greeting, "WHISPER", nil, name)
+    local greeted = ns.db.greeted
+    greeted[ns.ShortName(name)] = lang
+    local n = 0
+    for _ in pairs(greeted) do n = n + 1 end
+    if n > MAX_GREETED then wipe(greeted); greeted[ns.ShortName(name)] = lang; log.info("Greeted list was full: cleared") end
+    log.info("Greeted %s in %s", name, ns.LANG[lang].name)
+    ns.Print("Whispered %s how to ask for your wisdom, in %s.", name, ns.LANG[lang].name)
 end
 
-function R.Preview()
-    local lines = R.Split(R.Format(R.NextQuote()))
-    ns.Print("A quote from the lake (only you see this):")
+function R.Preview(lang)
+    lang = ns.LANG[lang] and lang or "en"
+    local lines = R.Split(R.Format(R.NextQuote(lang), lang))
+    ns.Print("A %s quote from the lake (only you see this):", ns.LANG[lang].name)
     for _, line in ipairs(lines) do print("  " .. line) end
 end
