@@ -49,10 +49,11 @@ Names work too (`/tol greet spanish`, `/tol greet português`).
 
 It works from a macro too. It won't whisper NPCs, yourself, or players of the other faction (the game can't deliver those whispers).
 
-## Whispering wisdom to someone
+## Greeting someone by name
 
-`/tol whisper <name>` sends a quote to someone who didn't ask. Add `es` or `pt` for a Spanish or Portuguese one
-(`/tol whisper Moonhoof es`). The name can be:
+`/tol whisper <name>` sends the same greeting as `/tol greet`, without having to target them: they get "Hello, I am
+your Tauren of the Lake... Just reply with "Give me your wisdom"" and ask for a quote when they want one. Add `es` or `pt`
+for the Spanish or Portuguese greeting (`/tol whisper Moonhoof es`). The name can be:
 
 - **a Battle.net friend**: their BattleTag (`Rivermane#1842`, or just `Rivermane` when only one friend has that name),
   their Real ID name, or the character they're playing right now. It goes as a Battle.net whisper, so it reaches them in
@@ -61,7 +62,7 @@ It works from a macro too. It won't whisper NPCs, yourself, or players of the ot
   says so).
 
 Offline friends are skipped with a chat line, and two friends with the same BattleTag name get a "which one?" line
-listing both. Like `/tol greet`, it needs no click, so it works from a macro.
+listing both. The greeting's language is remembered for their reply, as with `/tol greet`. It works from a macro too.
 
 ## Use
 
@@ -75,7 +76,7 @@ listing both. Like `/tol greet`, it needs no click, so it works from a macro.
 | `/tol` | Status: on or off, channels, cooldown, prefix, how many quotes were used |
 | `/tol on\|off` | Listen for requests (default on) |
 | `/tol greet [en\|es\|pt]` | Whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese (alias `/tol hello`) |
-| `/tol whisper <name> [en\|es\|pt]` | Whisper a quote to a character or a Battle.net friend (BattleTag, or the character they're on); alias `/tol w` |
+| `/tol whisper <name> [en\|es\|pt]` | Send the greeting to a character or a Battle.net friend (BattleTag, or the character they're on), no target needed; alias `/tol w` |
 | `/tol test [en\|es\|pt]` | Show a quote to you only (English by default) |
 | `/tol speak` | Send the answer waiting for a click |
 | `/tol channel <name> on\|off` | Answer in `say`, `yell`, `party`, `raid`, `instance`, `guild`, `officer`, `whisper`, `channel` (all on by default) |

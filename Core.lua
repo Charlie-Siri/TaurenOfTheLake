@@ -219,7 +219,7 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
                 "/tol - status",
                 ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),
                 "/tol greet [en|es|pt] - whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese",
-                "/tol whisper <name> [en|es|pt] - whisper a quote to a character, or a Battle.net friend (BattleTag, or the character they're on)",
+                "/tol whisper <name> [en|es|pt] - send the greeting to a character, or a Battle.net friend (BattleTag, or the character they're on)",
                 "/tol test [en|es|pt] - show a quote to you only",
                 "/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)",
                 "/tol channel <name> on|off - " .. table.concat(ns.KINDS, ", "),

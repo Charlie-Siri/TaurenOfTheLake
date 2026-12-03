@@ -396,6 +396,16 @@ end)
 -- /tol greet [lang]: whisper the current target how to ask for wisdom, in that language. Whispers need no click, so
 -- this works from a macro too. The language is remembered for that player (it settles words shared by two languages).
 local MAX_GREETED = 300
+-- The language each name was greeted in (a reply's sender is matched by its short name).
+function R.RememberGreeted(names, lang)
+    local greeted = ns.db.greeted
+    local n = 0
+    for _ in pairs(greeted) do n = n + 1 end
+    if n + 6 > MAX_GREETED then wipe(greeted); log.info("Greeted list was full: cleared") end
+    for _, name in pairs(names) do   -- pairs: the list can have holes (nil entries)
+        if name and name ~= "" and not name:find("|K", 1, true) then greeted[ns.ShortName(name)] = lang end
+    end
+end
 function R.Greet(lang)
     lang = ns.LANG[lang] and lang or "en"
     if not UnitExists("target") then ns.Print("Target a player first, then /tol greet.") return end
@@ -406,16 +416,12 @@ function R.Greet(lang)
     if theirs and mine and theirs ~= mine then ns.Print("%s is %s: whispers can't reach the other faction.", name, theirs) return end
     if realm and realm ~= "" then name = name .. "-" .. realm end
     SendChat(ns.LANG[lang].greeting, "WHISPER", nil, name)
-    local greeted = ns.db.greeted
-    greeted[ns.ShortName(name)] = lang
-    local n = 0
-    for _ in pairs(greeted) do n = n + 1 end
-    if n > MAX_GREETED then wipe(greeted); greeted[ns.ShortName(name)] = lang; log.info("Greeted list was full: cleared") end
+    R.RememberGreeted({ name }, lang)
     log.info("Greeted %s in %s", name, ns.LANG[lang].name)
     ns.Print("Whispered %s how to ask for your wisdom, in %s.", name, ns.LANG[lang].name)
 end
 
--- /tol whisper <name> [lang]: whisper a quote to someone who didn't ask. <name> is any of:
+-- /tol whisper <name> [lang]: whisper the greeting (like /tol greet) to someone you don't have targeted. <name> is any of:
 --   * a Battle.net friend: their BattleTag ("Moonhoof#1234", or just "Moonhoof" when only one friend has that name),
 --     their Real ID name, or the character they're playing right now. Sent as a Battle.net whisper, so it reaches
 --     them in any game or the app, on any realm and either faction.
@@ -447,7 +453,7 @@ function R.ResolveWhisper(name)
     for _, f in ipairs(friends) do
         if Lower(f.tag) == want then
             if not f.online then return nil, ("%s is offline."):format(f.tag or name) end
-            return "bnet", f.id, f.tag or name
+            return "bnet", f.id, f.tag or name, f
         end
     end
     if want:find("#", 1, true) then return nil, ("No Battle.net friend with the BattleTag %s."):format(name) end
@@ -462,7 +468,7 @@ function R.ResolveWhisper(name)
     end
     -- The character a Battle.net friend is playing.
     for _, f in ipairs(friends) do
-        if f.online and f.character and Lower(f.character) == want then return "bnet", f.id, ("%s (%s)"):format(f.character, f.tag or "?") end
+        if f.online and f.character and Lower(f.character) == want then return "bnet", f.id, ("%s (%s)"):format(f.character, f.tag or "?"), f end
     end
     -- A BattleTag without its #number, or an account name (a Real ID name is hidden from addons when protected:
     -- "|K...|k"): fine when only one friend has that name.
@@ -474,7 +480,7 @@ function R.ResolveWhisper(name)
     if #matches == 1 then
         local f = matches[1]
         if not f.online then return nil, ("%s is offline."):format(f.tag) end
-        return "bnet", f.id, f.tag
+        return "bnet", f.id, f.tag, f
     elseif #matches > 1 then
         local tags = {}
         for _, f in ipairs(matches) do tags[#tags + 1] = f.tag or f.account end
@@ -488,15 +494,16 @@ function R.Whisper(name, lang)
     lang = ns.LANG[lang] and lang or "en"
     if not name or name == "" then ns.Print("Use /tol whisper <character, BattleTag or friend> [en|es|pt].") return end
     if ns.IsMe(name) then ns.Print("The lake already knows its own wisdom.") return end
-    local how, who, label = R.ResolveWhisper(name)
-    if not how then ns.Print(who) log.info("Whisper to %s not sent: %s", name, who) return end
+    local how, who, label, friend = R.ResolveWhisper(name)
+    if not how then ns.Print(who) log.info("Greeting to %s not sent: %s", name, who) return end
     if how == "bnet" and not SendBNet then ns.Print("This client can't send Battle.net whispers.") return end
-    local lines = R.Split(R.Format(R.NextQuote(lang), lang))
-    for _, line in ipairs(lines) do
-        if how == "bnet" then SendBNet(who, line) else SendChat(line, "WHISPER", nil, who) end
-    end
-    log.info("Whispered a %s quote to %s (%s, %d message%s)", ns.LANG[lang].name, label, how, #lines, #lines == 1 and "" or "s")
-    ns.Print("Whispered %s wisdom to %s%s.", ns.LANG[lang].name, label, how == "bnet" and " (Battle.net)" or "")
+    local greeting = ns.LANG[lang].greeting
+    if how == "bnet" then SendBNet(who, greeting) else SendChat(greeting, "WHISPER", nil, who) end
+    -- Their reply may come from the character or (Battle.net) the account: remember the language for each.
+    R.RememberGreeted({ name, how == "character" and who or nil, friend and friend.character, friend and friend.account,
+        friend and friend.tag and friend.tag:match("^[^#]+") }, lang)
+    log.info("Greeted %s in %s (%s)", label, ns.LANG[lang].name, how)
+    ns.Print("Whispered %s how to ask for your wisdom, in %s%s.", label, ns.LANG[lang].name, how == "bnet" and " (Battle.net)" or "")
 end
 
 function R.Preview(lang)
