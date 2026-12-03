@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Tauren of the Lake
 ## Notes: Ask "Oh Tauren of the Lake, give me your wisdom" (or just "lake, wisdom" - typos are fine) and it answers in the same channel with a wisdom quote. Also in Spanish ("sabiduría") and Portuguese ("sabedoria"). /tol
-## Version: 0.4.1
+## Version: 0.4.2
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: TaurenOfTheLakeDB, TaurenOfTheLakeLog
 

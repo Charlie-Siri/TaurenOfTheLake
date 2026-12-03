@@ -97,10 +97,10 @@ Each language has its own shuffled deck, saved between sessions: no quote repeat
 - 88 original proverbs written for this addon (`tools/proverbs.txt`).
 - 1,670 from the [Quotable](https://github.com/quotable-io/data) collection (sourced from Wikiquote), cleaned for WoW chat. Quotes tagged Politics, Religion, Social Justice or War are left out.
 
-**Spanish:** 204 quotes in `Quotes_es.lua`, from `tools/quotes_es.txt`:
+**Spanish:** 400 quotes in `Quotes_es.lua`, from `tools/quotes_es.txt`:
 
-- 142 well-known refranes ("Más vale tarde que nunca", "Camarón que se duerme, se lo lleva la corriente"). Each one was checked against [Spanish Wikiquote's refranes pages](https://es.wikiquote.org/wiki/Refranes_en_espa%C3%B1ol).
-- 62 short quotes by Spanish-language writers (all public domain), from their Wikiquote pages: Baltasar Gracián, Miguel de Cervantes, Antonio Machado, Miguel de Unamuno, José Martí.
+- 218 well-known refranes ("Más vale tarde que nunca", "Camarón que se duerme, se lo lleva la corriente"). Each one was checked against [Spanish Wikiquote's refranes pages](https://es.wikiquote.org/wiki/Refranes_en_espa%C3%B1ol).
+- 182 short quotes by Spanish-language writers (all public domain), from their Wikiquote pages: Miguel de Cervantes, Francisco de Quevedo, Lope de Vega, Pedro Calderón de la Barca, Baltasar Gracián, Jorge Manrique, Teresa de Jesús, Jovellanos, Larra, Bécquer, Campoamor, Concepción Arenal, Pérez Galdós, Rubén Darío, Amado Nervo, Ramón y Cajal, Antonio Machado, Miguel de Unamuno and José Martí.
 
 **Portuguese:** 165 quotes in `Quotes_pt.lua`, from `tools/quotes_pt.txt`:
 
