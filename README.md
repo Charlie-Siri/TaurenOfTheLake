@@ -49,6 +49,20 @@ Names work too (`/tol greet spanish`, `/tol greet português`).
 
 It works from a macro too. It won't whisper NPCs, yourself, or players of the other faction (the game can't deliver those whispers).
 
+## Whispering wisdom to someone
+
+`/tol whisper <name>` sends a quote to someone who didn't ask. Add `es` or `pt` for a Spanish or Portuguese one
+(`/tol whisper Moonhoof es`). The name can be:
+
+- **a Battle.net friend**: their BattleTag (`Rivermane#1842`, or just `Rivermane` when only one friend has that name),
+  their Real ID name, or the character they're playing right now. It goes as a Battle.net whisper, so it reaches them in
+  any game or the Battle.net app, on any realm and either faction.
+- **a character**: a friend on your WoW friends list, or anyone else who's online (if nobody by that name is, the game
+  says so).
+
+Offline friends are skipped with a chat line, and two friends with the same BattleTag name get a "which one?" line
+listing both. Like `/tol greet`, it needs no click, so it works from a macro.
+
 ## Use
 
 - `./install.sh` links this folder into WoW Forever's AddOns folder (once).
@@ -61,6 +75,7 @@ It works from a macro too. It won't whisper NPCs, yourself, or players of the ot
 | `/tol` | Status: on or off, channels, cooldown, prefix, how many quotes were used |
 | `/tol on\|off` | Listen for requests (default on) |
 | `/tol greet [en\|es\|pt]` | Whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese (alias `/tol hello`) |
+| `/tol whisper <name> [en\|es\|pt]` | Whisper a quote to a character or a Battle.net friend (BattleTag, or the character they're on); alias `/tol w` |
 | `/tol test [en\|es\|pt]` | Show a quote to you only (English by default) |
 | `/tol speak` | Send the answer waiting for a click |
 | `/tol channel <name> on\|off` | Answer in `say`, `yell`, `party`, `raid`, `instance`, `guild`, `officer`, `whisper`, `channel` (all on by default) |

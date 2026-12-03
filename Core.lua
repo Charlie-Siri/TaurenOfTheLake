@@ -219,6 +219,7 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
                 "/tol - status",
                 ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),
                 "/tol greet [en|es|pt] - whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese",
+                "/tol whisper <name> [en|es|pt] - whisper a quote to a character, or a Battle.net friend (BattleTag, or the character they're on)",
                 "/tol test [en|es|pt] - show a quote to you only",
                 "/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)",
                 "/tol channel <name> on|off - " .. table.concat(ns.KINDS, ", "),
@@ -237,6 +238,11 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
             else
                 ns.Reply.Greet(lang or "en")
             end
+        elseif cmd == "whisper" or cmd == "w" then
+            -- The last word may be a language: /tol whisper Moonhoof es
+            local who, last = rest:match("^(.-)%s+(%S+)$")
+            local wl = last and ns.ParseLang(last)
+            if wl then ns.Reply.Whisper(who, wl) else ns.Reply.Whisper(rest, "en") end
         elseif cmd == "speak" then
             ns.Reply.SpeakPending()
         elseif cmd == "channel" or cmd == "channels" then

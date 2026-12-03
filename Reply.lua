@@ -415,6 +415,90 @@ function R.Greet(lang)
     ns.Print("Whispered %s how to ask for your wisdom, in %s.", name, ns.LANG[lang].name)
 end
 
+-- /tol whisper <name> [lang]: whisper a quote to someone who didn't ask. <name> is any of:
+--   * a Battle.net friend: their BattleTag ("Moonhoof#1234", or just "Moonhoof" when only one friend has that name),
+--     their Real ID name, or the character they're playing right now. Sent as a Battle.net whisper, so it reaches
+--     them in any game or the app, on any realm and either faction.
+--   * a character: a friend on your WoW friends list, or anyone else online (the game says so if they aren't).
+local function Lower(text) return (tostring(text or ""):lower()) end
+
+local function BNetFriends()
+    local out = {}
+    local count = BNGetNumFriends and BNGetNumFriends() or 0
+    for i = 1, count do
+        local info = C_BattleNet and C_BattleNet.GetFriendAccountInfo and C_BattleNet.GetFriendAccountInfo(i)
+        if info then
+            local game = info.gameAccountInfo or {}
+            out[#out + 1] = { id = info.bnetAccountID, tag = info.battleTag, account = info.accountName,
+                online = game.isOnline and true or false, character = game.characterName, client = game.clientProgram }
+        elseif BNGetFriendInfo then
+            local id, account, tag, _, character, _, client, online = BNGetFriendInfo(i)
+            out[#out + 1] = { id = id, tag = tag, account = account, online = online, character = character, client = client }
+        end
+    end
+    return out
+end
+
+-- Returns how = "bnet" | "character", and the account ID or character name; or nil and why not.
+function R.ResolveWhisper(name)
+    local want = Lower(name)
+    local friends = BNetFriends()
+    -- A full BattleTag.
+    for _, f in ipairs(friends) do
+        if Lower(f.tag) == want then
+            if not f.online then return nil, ("%s is offline."):format(f.tag or name) end
+            return "bnet", f.id, f.tag or name
+        end
+    end
+    if want:find("#", 1, true) then return nil, ("No Battle.net friend with the BattleTag %s."):format(name) end
+    -- A WoW friend by character name.
+    local numFriends = C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0
+    for i = 1, numFriends do
+        local f = C_FriendList.GetFriendInfoByIndex(i)
+        if f and f.name and (Lower(f.name) == want or Lower(ns.ShortName(f.name)) == want) then
+            if not f.connected then return nil, ("%s is offline."):format(f.name) end
+            return "character", f.name, f.name
+        end
+    end
+    -- The character a Battle.net friend is playing.
+    for _, f in ipairs(friends) do
+        if f.online and f.character and Lower(f.character) == want then return "bnet", f.id, ("%s (%s)"):format(f.character, f.tag or "?") end
+    end
+    -- A BattleTag without its #number, or an account name (a Real ID name is hidden from addons when protected:
+    -- "|K...|k"): fine when only one friend has that name.
+    local matches = {}
+    for _, f in ipairs(friends) do
+        local account = f.account and not f.account:find("|K", 1, true) and Lower(f.account)
+        if (f.tag and Lower(f.tag:match("^[^#]+")) == want) or account == want then matches[#matches + 1] = f end
+    end
+    if #matches == 1 then
+        local f = matches[1]
+        if not f.online then return nil, ("%s is offline."):format(f.tag) end
+        return "bnet", f.id, f.tag
+    elseif #matches > 1 then
+        local tags = {}
+        for _, f in ipairs(matches) do tags[#tags + 1] = f.tag or f.account end
+        return nil, ("Several Battle.net friends are called %s: %s. Add the #number."):format(name, table.concat(tags, ", "))
+    end
+    -- Anyone else: a character name (the game answers if nobody by that name is online).
+    return "character", name, name
+end
+
+function R.Whisper(name, lang)
+    lang = ns.LANG[lang] and lang or "en"
+    if not name or name == "" then ns.Print("Use /tol whisper <character, BattleTag or friend> [en|es|pt].") return end
+    if ns.IsMe(name) then ns.Print("The lake already knows its own wisdom.") return end
+    local how, who, label = R.ResolveWhisper(name)
+    if not how then ns.Print(who) log.info("Whisper to %s not sent: %s", name, who) return end
+    if how == "bnet" and not SendBNet then ns.Print("This client can't send Battle.net whispers.") return end
+    local lines = R.Split(R.Format(R.NextQuote(lang), lang))
+    for _, line in ipairs(lines) do
+        if how == "bnet" then SendBNet(who, line) else SendChat(line, "WHISPER", nil, who) end
+    end
+    log.info("Whispered a %s quote to %s (%s, %d message%s)", ns.LANG[lang].name, label, how, #lines, #lines == 1 and "" or "s")
+    ns.Print("Whispered %s wisdom to %s%s.", ns.LANG[lang].name, label, how == "bnet" and " (Battle.net)" or "")
+end
+
 function R.Preview(lang)
     lang = ns.LANG[lang] and lang or "en"
     local lines = R.Split(R.Format(R.NextQuote(lang), lang))
