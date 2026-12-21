@@ -14,6 +14,8 @@ So "lake, wisdom pls", "totl wisdom?", "Thunderhorn, give me your wisdom" and "t
 
 **In a whisper to you**, the lake is already being called, so asking is enough: "Give me your wisdom", "wisdom?" or "give me ur wisdom" gets a quote whispered back.
 
+**Right after you greet someone** (30 minutes, `/tol greet` or `/tol whisper`), they don't even need the word: whispering back "gimme", "give it to me", "another one", "dame", "otra más" or "me dá" gets a quote in that language. The whole line has to be about that, so "give me a sec" or "dame un minuto" is just chat. It only works in whispers, and only for people you greeted.
+
 ## Spanish and Portuguese
 
 Ask in Spanish or Portuguese and the answer comes in that language, from quotes **written** in it (never translated):
@@ -32,7 +34,7 @@ These don't count as requests, so normal chat doesn't set the lake off:
 - thanks ("thanks for the wisdom!", "ty lake")
 - the addon's own greeting and answers, so two players who both run it don't keep answering each other
 
-The word lists and limits are at the top of `Core.lua` (`ns.ASK_WORDS`, `ns.CALL_WORDS`, `ns.THANKS_WORDS`, `ns.MAX_WORDS`).
+The word lists and limits are at the top of `Core.lua` (`ask`, `give` and `filler` per language in `ns.LANG`, then `ns.CALL_WORDS`, `ns.THANKS_WORDS`, `ns.MAX_WORDS`, `ns.GREET_WINDOW`).
 
 ## Greeting a player
 
@@ -122,6 +124,8 @@ python3 tools/build_quotes.py /tmp/quotes.json   # all three
 The build script drops quotes that are longer than 120 characters or 2 sentences. A very long custom prefix could still push a reply past 255 bytes; it is then split into two chat messages at a space.
 
 ## Status
+
+v0.5.0, 2026-12-21: "gimme" / "dame" / "me dá" whispered back within 30 minutes of a greeting gets a quote. Tested offline (`luajit tests/languages.lua`, 72 checks) and in the addon sandbox (new use case `TaurenOfTheLake/gimme`).
 
 v0.3.0, 2026-12-02: Spanish and Portuguese (`/tol greet es|pt`, requests and quotes in those languages). Tested offline (`luajit tests/languages.lua`, 47 checks with stand-ins for the WoW API) and in the addon sandbox (use cases `TaurenOfTheLake/languages`, `party-wisdom`, `click-to-speak`, `one-answer`).
 

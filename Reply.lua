@@ -47,7 +47,9 @@ local SendBNet = (C_BattleNet and C_BattleNet.SendWhisper) or BNSendWhisper
 ---------------------------------------------------------------------------
 -- Typing the exact phrase is slow, so a request only needs the right words, in any order, with typos:
 --   * in a whisper to you: an ask word of any language ("wisdom pls", "give me ur wisdon?", "dame tu sabiduría")
---   * elsewhere: that, plus a word from ns.CALL_WORDS or your character's name ("lake, wisdom!", "Moonhoof, wisdom?")
+--   * in a whisper from someone you greeted in the last ns.GREET_WINDOW seconds: also a line made only of the
+--     language's give and filler words ("gimme", "dame una", "me dá"), so "give me a sec" isn't one
+--   * elsewhere: an ask word, plus a word from ns.CALL_WORDS or your character's name ("lake, wisdom!", "Moonhoof, wisdom?")
 -- Not requests: lines longer than ns.MAX_WORDS, thanks ("thx for the wisdom"), and the addon's own greeting
 -- and answers (otherwise two copies of the addon could keep answering each other).
 
@@ -107,10 +109,36 @@ local function IsOwnText(text)
     return false
 end
 
+-- [lang] = 1 for each language in which the whole line reads as "give me (it)".
+local function GiveLangs(words)
+    local langs = {}
+    for _, lang in ipairs(ns.LANGS) do
+        local L, give, all = ns.LANG[lang], false, true
+        for _, w in ipairs(words) do
+            if Like(w, L.give) then give = true
+            elseif not Like(w, L.filler) then all = false break end
+        end
+        if give and all then langs[lang] = 1 end
+    end
+    return langs
+end
+
+-- A Battle.net whisper's sender can be a protected name, so those are also remembered by account ID.
+local function GreetKey(sender, bnID)
+    local byID = bnID and not ns.IsSecret(bnID) and "bn:" .. tostring(bnID)
+    if byID and ns.db.greeted[byID] then return byID end
+    return ns.ShortName(sender)
+end
+
+local function GreetedRecently(key)
+    local at = ns.db.greetedAt[key]
+    return at ~= nil and time() - at <= ns.GREET_WINDOW
+end
+
 -- Is this line a request, and in which language? Returns true and "en"/"es"/"pt", or false.
 -- An ask word shared by two languages ("proverbio": es and pt) goes to the language the sender was greeted in,
 -- else to the first of them in ns.LANGS.
-function R.IsTrigger(text, kind, sender)
+function R.IsTrigger(text, kind, sender, bnID)
     if type(text) ~= "string" or ns.IsSecret(text) or IsOwnText(text) then return false end
     local words = Words(text)
     local limit = kind == "whisper" and ns.MAX_WORDS.whisper or ns.MAX_WORDS.public
@@ -124,8 +152,10 @@ function R.IsTrigger(text, kind, sender)
         end
         called = called or Like(w, ns.CALL_WORDS) or (me ~= "" and w == me)
     end
+    local key = GreetKey(sender, bnID)
+    if not next(langs) and kind == "whisper" and GreetedRecently(key) then langs = GiveLangs(words) end
     if not called or not next(langs) then return false end
-    local best, greeted = nil, ns.db and ns.db.greeted[ns.ShortName(sender)]
+    local best, greeted = nil, ns.db.greeted[key]
     for _, lang in ipairs(ns.LANGS) do
         if langs[lang] and (not best or langs[lang] > langs[best] or (langs[lang] == langs[best] and lang == greeted)) then
             best = lang
@@ -337,7 +367,7 @@ end
 local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelBaseName, _, _, _, bnID)
     local kind = EVENTS[event]
     if not ns.db then return end
-    local isRequest, lang = R.IsTrigger(text, kind, sender)
+    local isRequest, lang = R.IsTrigger(text, kind, sender, event == "CHAT_MSG_BN_WHISPER" and bnID or nil)
     if not isRequest then return end
     local s = ns.db.settings
     ns.db.stats.asked = ns.db.stats.asked + 1
@@ -401,9 +431,12 @@ function R.RememberGreeted(names, lang)
     local greeted = ns.db.greeted
     local n = 0
     for _ in pairs(greeted) do n = n + 1 end
-    if n + 6 > MAX_GREETED then wipe(greeted); log.info("Greeted list was full: cleared") end
+    if n + 6 > MAX_GREETED then wipe(greeted); wipe(ns.db.greetedAt); log.info("Greeted list was full: cleared") end
     for _, name in pairs(names) do   -- pairs: the list can have holes (nil entries)
-        if name and name ~= "" and not name:find("|K", 1, true) then greeted[ns.ShortName(name)] = lang end
+        if name and name ~= "" and not name:find("|K", 1, true) then
+            greeted[ns.ShortName(name)] = lang
+            ns.db.greetedAt[ns.ShortName(name)] = time()
+        end
     end
 end
 function R.Greet(lang)
@@ -500,7 +533,7 @@ function R.Whisper(name, lang)
     local greeting = ns.LANG[lang].greeting
     if how == "bnet" then SendBNet(who, greeting) else SendChat(greeting, "WHISPER", nil, who) end
     -- Their reply may come from the character or (Battle.net) the account: remember the language for each.
-    R.RememberGreeted({ name, how == "character" and who or nil, friend and friend.character, friend and friend.account,
+    R.RememberGreeted({ name, how == "character" and who or "bn:" .. tostring(who), friend and friend.character, friend and friend.account,
         friend and friend.tag and friend.tag:match("^[^#]+") }, lang)
     log.info("Greeted %s in %s (%s)", label, ns.LANG[lang].name, how)
     ns.Print("Whispered %s how to ask for your wisdom, in %s%s.", label, ns.LANG[lang].name, how == "bnet" and " (Battle.net)" or "")

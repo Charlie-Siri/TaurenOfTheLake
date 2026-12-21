@@ -13,6 +13,10 @@ ns.LANG = {
     en = {
         name = "English",
         ask = { "wisdom", "proverb" },
+        give = { "gimme", "gimmie", "giveme", "give", "gib", "want", "tell", "more", "another" },
+        filler = { "me", "i", "you", "u", "your", "ur", "ya", "it", "that", "this", "some", "one", "a", "an", "the", "to",
+            "can", "could", "would", "please", "pls", "plz", "plis", "yes", "yeah", "yep", "sure", "ok", "okay", "then", "now",
+            "hi", "hello", "hey", "oh", "o", "great", "wise", "tauren", "of", "lake", "totl" },
         greeting = 'Hello, I am your Tauren of the Lake. Feel free to ask for my wisdom at any moment. '
             .. 'Just reply with "Give me your wisdom".',
         prefix = "The Tauren of the Lake speaks: ",
@@ -21,6 +25,11 @@ ns.LANG = {
     es = {
         name = "Spanish",
         ask = { "sabiduria", "proverbio", "refran" },
+        give = { "dame", "damela", "damelo", "deme", "das", "dime", "dimela", "dimelo", "manda", "mandame", "quiero",
+            "otra", "otro", "mas" },
+        filler = { "me", "tu", "su", "la", "lo", "el", "un", "una", "uno", "eso", "esa", "por", "favor", "porfa", "porfavor",
+            "porfis", "plis", "pls", "puedes", "si", "sip", "ya", "vale", "dale", "ok", "ahora", "hola", "oh", "gran", "sabio",
+            "tauren", "del", "lago", "totl" },
         greeting = 'Hola, soy tu Tauren del Lago. Pídeme sabiduría cuando quieras: solo responde "Dame tu sabiduría".',
         prefix = "El Tauren del Lago dice: ",
         signatures = { "Proverbio tauren", "El Tauren del Lago" },
@@ -28,6 +37,10 @@ ns.LANG = {
     pt = {
         name = "Portuguese",
         ask = { "sabedoria", "proverbio", "ditado" },
+        give = { "da", "de", "manda", "mande", "diga", "diz", "fala", "fale", "quero", "outra", "outro", "mais" },
+        filler = { "me", "a", "o", "tua", "sua", "teu", "seu", "um", "uma", "isso", "essa", "ai", "pra", "mim", "por", "favor",
+            "pfv", "pf", "pls", "pode", "voce", "vc", "sim", "ta", "ok", "agora", "oi", "ola", "oh", "grande", "sabio",
+            "tauren", "do", "lago", "totl" },
         greeting = 'Olá, eu sou o seu Tauren do Lago. Peça a minha sabedoria quando quiser: é só responder "Me dê sua sabedoria".',
         prefix = "O Tauren do Lago diz: ",
         signatures = { "Provérbio tauren", "O Tauren do Lago" },
@@ -43,6 +56,7 @@ ns.CALL_WORDS = { "lake", "lago", "totl" }   -- outside whispers a request also 
 ns.THANKS_WORDS = { "thanks", "thank", "thx", "thnx", "thanx", "ty", "tyvm", "tysm", "thankyou",   -- "thanks for the
     "gracias", "grax", "obrigado", "obrigada", "brigado", "valeu", "vlw" }                       -- wisdom" isn't a request
 ns.MAX_WORDS = { whisper = 12, public = 15 }   -- longer lines are conversation, not a request
+ns.GREET_WINDOW = 30 * 60   -- seconds after a greeting in which a whispered "gimme" or "dame" is enough
 ns.GREETING = ns.LANG.en.greeting
 ns.DEFAULT_PREFIX = ns.LANG.en.prefix   -- the setting's default; with it, each language uses its own prefix
 ns.KINDS = { "say", "yell", "party", "raid", "instance", "guild", "officer", "whisper", "channel" }
@@ -59,6 +73,7 @@ local DB_DEFAULTS = {
     },
     decks = {},      -- [lang] = { order = {...}, pos, size }: shuffled quotes, none repeats until all were used
     greeted = {},    -- [short name] = language they were greeted in (breaks ties like "proverbio", es or pt)
+    greetedAt = {},  -- [short name] = time() of that greeting (see ns.GREET_WINDOW)
     stats = { answers = 0, asked = 0 },
 }
 
@@ -214,7 +229,8 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         elseif cmd == "help" then
             ns.Print("Ask for \"wisdom\" and name the lake (\"Oh Tauren of the Lake, give me your wisdom\", \"lake, wisdom pls\")"
                 .. " to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough."
-                .. " \"Sabiduría\" gets a Spanish quote, \"sabedoria\" a Portuguese one.")
+                .. " \"Sabiduría\" gets a Spanish quote, \"sabedoria\" a Portuguese one."
+                .. (" For %d minutes after you greet someone, whispering back \"gimme\" or \"dame\" works too."):format(ns.GREET_WINDOW / 60))
             for _, line in ipairs({
                 "/tol - status",
                 ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),

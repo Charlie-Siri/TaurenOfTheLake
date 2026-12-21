@@ -122,6 +122,26 @@ sent = {}
 for _, f in ipairs(frames) do if f.scripts.OnEvent then f.scripts.OnEvent(f, "CHAT_MSG_WHISPER", "dame tu sabiduría", "Lucia-Realm") end end
 local answer = sent[1] and sent[1].msg or ""
 check(answer:find("^El Tauren del Lago dice: ") ~= nil, "whispered Spanish request answered in Spanish: " .. answer)
+-- shortly after a greeting, a whispered "gimme" / "dame" is enough
+check(trig("gimme", "whisper", "Stranger") == false, "gimme from someone not greeted")
+db.greeted.thunk, db.greetedAt.thunk = "en", time()
+for _, c in ipairs({ { "gimme", "en" }, { "GIMME!!", "en" }, { "ok gimme pls", "en" }, { "give it to me", "en" }, { "another one", "en" },
+    { "dame", "es" }, { "¡Dámela, porfa!", "es" }, { "otra más", "es" }, { "me dá", "pt" }, { "quero mais", "pt" },
+    { "give me a sec", false }, { "gimme invite", false }, { "dame un minuto", false }, { "quiero ir a Hyjal", false },
+    { "ok", false }, { "yes", false }, { "gimme, thx", false } }) do
+    local got = trig(c[1], "whisper", "Thunk-Realm")
+    check(got == c[2], ("after a greeting, %q -> %s (want %s)"):format(c[1], tostring(got), tostring(c[2])))
+end
+check(trig("gimme", "party", "Thunk") == false, "gimme in party chat is not a request")
+check(trig("manda", "whisper", "Thunk") == "es", "manda (es and pt), greeted in English -> es")
+db.greeted.thunk = "pt"
+check(trig("manda", "whisper", "Thunk") == "pt", "manda, greeted in Portuguese -> pt")
+db.greetedAt.thunk = time() - ns.GREET_WINDOW - 1
+check(trig("gimme", "whisper", "Thunk") == false, "gimme long after the greeting")
+check(trig("wisdom", "whisper", "Thunk") == "en", "wisdom still works any time")
+R.RememberGreeted({ "bn:7" }, "es")
+check(R.IsTrigger("dame", "whisper", "|Kq1|k", 7) == true, "Battle.net friend with a protected name")
+check(R.IsTrigger("dame", "whisper", "|Kq2|k", 8) == false, "another Battle.net friend, not greeted")
 print(("%d checks, %d failed"):format(n, fails))
 io.write(printed[#printed], "\n")
 os.exit(fails == 0 and 0 or 1)
