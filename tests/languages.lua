@@ -32,7 +32,7 @@ C_ChatInfo = { SendChatMessage = function(msg, kind, _, target) sent[#sent + 1] 
     SendAddonMessage = function() end, RegisterAddonMessagePrefix = function() end }
 TaurenOfTheLakeDB = { deck = { 3, 1, 2 }, deckPos = 1, deckSize = 3, settings = {} }   -- a v0.2 save
 local ns = {}
-for _, f in ipairs({ "Log.lua", "Core.lua", "Quotes.lua", "Quotes_es.lua", "Quotes_pt.lua", "Reply.lua" }) do
+for _, f in ipairs({ "Log.lua", "Locale.lua", "Core.lua", "Quotes.lua", "Quotes_es.lua", "Quotes_pt.lua", "Reply.lua" }) do
     assert(loadfile(dir .. "/" .. f))("TaurenOfTheLake", ns)
 end
 for _, f in ipairs(frames) do if f.scripts.OnEvent then f.scripts.OnEvent(f, "ADDON_LOADED", "TaurenOfTheLake") end end

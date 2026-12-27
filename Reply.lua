@@ -9,6 +9,7 @@
 --     message with a random roll to the group (or guild); after a second only the highest roll answers.
 local addonName, ns = ...
 local log = ns.Logger("Reply")
+local L = ns.L
 
 local R = { pending = nil, lastAnswer = -math.huge, claims = {}, waiting = {} }
 ns.Reply = R
@@ -32,8 +33,8 @@ local EVENTS = {
 }
 local CHAT_TYPE = { say = "SAY", yell = "YELL", party = "PARTY", raid = "RAID", instance = "INSTANCE_CHAT",
     guild = "GUILD", officer = "OFFICER", whisper = "WHISPER", channel = "CHANNEL" }
-local LABEL = { say = "/say", yell = "/yell", party = "party chat", raid = "raid chat", instance = "instance chat",
-    guild = "guild chat", officer = "officer chat", whisper = "a whisper" }
+local LABEL = { say = "/say", yell = "/yell", party = L["party chat"], raid = L["raid chat"], instance = L["instance chat"],
+    guild = L["guild chat"], officer = L["officer chat"], whisper = L["a whisper"] }
 
 local SendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 local SendAddon = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
@@ -278,12 +279,12 @@ local function BuildPanel()
     speak = CreateFrame("Button", "TaurenOfTheLakeSpeakButton", panel, "UIPanelButtonTemplate")
     speak:SetSize(200, 26)
     speak:SetPoint("TOP", panel.title, "BOTTOM", 0, -8)
-    speak:SetText("Speak the wisdom")
+    speak:SetText(L["Speak the wisdom"])
     speak:SetScript("OnClick", function() R.SpeakPending() end)
 
     panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     panel.hint:SetPoint("TOP", speak, "BOTTOM", 0, -6)
-    panel.hint:SetText("Right-click to dismiss. Drag to move.")
+    panel.hint:SetText(L["Right-click to dismiss. Drag to move."])
     panel:Hide()
 end
 
@@ -297,7 +298,7 @@ function R.SetPending(req, lines)
     if not panel then BuildPanel() end
     local token = {}
     R.pending = { req = req, lines = lines, label = req.label, token = token }
-    panel.title:SetText(("%s asks for wisdom in %s"):format(ns.ShortName(req.sender):gsub("^%l", string.upper), req.label))
+    panel.title:SetText((L["%s asks for wisdom in %s"]):format(ns.ShortName(req.sender):gsub("^%l", string.upper), req.label))
     PlacePanel()
     panel:Show()
     if PlaySound and SOUNDKIT and SOUNDKIT.TELL_MESSAGE then pcall(PlaySound, SOUNDKIT.TELL_MESSAGE) end
@@ -315,7 +316,7 @@ end
 
 function R.SpeakPending()
     local p = R.pending
-    if not p then ns.Print("No answer is waiting.") return end
+    if not p then ns.Print(L["No answer is waiting."]) return end
     R.ClearPending("sent")
     Send(p.req, p.lines)
 end
@@ -384,7 +385,7 @@ local function OnChat(event, text, sender, _, _, _, _, _, channelIndex, channelB
     local req = { kind = kind, sender = sender, at = now, label = LABEL[kind], lang = lang }
     if kind == "channel" then
         req.channelIndex = channelIndex
-        req.label = ("channel %s (%s)"):format(tostring(channelIndex), tostring(channelBaseName or "?"))
+        req.label = (L["channel %s (%s)"]):format(tostring(channelIndex), tostring(channelBaseName or "?"))
     elseif event == "CHAT_MSG_BN_WHISPER" then
         req.bnID = bnID
     end
@@ -419,7 +420,7 @@ ns.Listen("LOADED", function()
     local register = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
     if register then register(PREFIX) end
     BINDING_HEADER_TAURENOFTHELAKE = ns.title
-    _G["BINDING_NAME_CLICK TaurenOfTheLakeSpeakButton:LeftButton"] = "Speak the waiting wisdom"
+    _G["BINDING_NAME_CLICK TaurenOfTheLakeSpeakButton:LeftButton"] = L["Speak the waiting wisdom"]
     if not panel then BuildPanel() end
 end)
 
@@ -441,17 +442,17 @@ function R.RememberGreeted(names, lang)
 end
 function R.Greet(lang)
     lang = ns.LANG[lang] and lang or "en"
-    if not UnitExists("target") then ns.Print("Target a player first, then /tol greet.") return end
+    if not UnitExists("target") then ns.Print(L["Target a player first, then /tol greet."]) return end
     local name, realm = UnitName("target")
-    if not UnitIsPlayer("target") then ns.Print("%s is not a player.", tostring(name)) return end
-    if UnitIsUnit("target", "player") then ns.Print("The lake already knows its own wisdom.") return end
+    if not UnitIsPlayer("target") then ns.Print(L["%s is not a player."], tostring(name)) return end
+    if UnitIsUnit("target", "player") then ns.Print(L["The lake already knows its own wisdom."]) return end
     local theirs, mine = UnitFactionGroup("target"), UnitFactionGroup("player")
-    if theirs and mine and theirs ~= mine then ns.Print("%s is %s: whispers can't reach the other faction.", name, theirs) return end
+    if theirs and mine and theirs ~= mine then ns.Print(L["%s is %s: whispers can't reach the other faction."], name, theirs) return end
     if realm and realm ~= "" then name = name .. "-" .. realm end
     SendChat(ns.LANG[lang].greeting, "WHISPER", nil, name)
     R.RememberGreeted({ name }, lang)
     log.info("Greeted %s in %s", name, ns.LANG[lang].name)
-    ns.Print("Whispered %s how to ask for your wisdom, in %s.", name, ns.LANG[lang].name)
+    ns.Print(L["Whispered %s how to ask for your wisdom, in %s."], name, L[ns.LANG[lang].name])
 end
 
 -- /tol whisper <name> [lang]: whisper the greeting (like /tol greet) to someone you don't have targeted. <name> is any of:
@@ -485,17 +486,17 @@ function R.ResolveWhisper(name)
     -- A full BattleTag.
     for _, f in ipairs(friends) do
         if Lower(f.tag) == want then
-            if not f.online then return nil, ("%s is offline."):format(f.tag or name) end
+            if not f.online then return nil, (L["%s is offline."]):format(f.tag or name) end
             return "bnet", f.id, f.tag or name, f
         end
     end
-    if want:find("#", 1, true) then return nil, ("No Battle.net friend with the BattleTag %s."):format(name) end
+    if want:find("#", 1, true) then return nil, (L["No Battle.net friend with the BattleTag %s."]):format(name) end
     -- A WoW friend by character name.
     local numFriends = C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0
     for i = 1, numFriends do
         local f = C_FriendList.GetFriendInfoByIndex(i)
         if f and f.name and (Lower(f.name) == want or Lower(ns.ShortName(f.name)) == want) then
-            if not f.connected then return nil, ("%s is offline."):format(f.name) end
+            if not f.connected then return nil, (L["%s is offline."]):format(f.name) end
             return "character", f.name, f.name
         end
     end
@@ -512,12 +513,12 @@ function R.ResolveWhisper(name)
     end
     if #matches == 1 then
         local f = matches[1]
-        if not f.online then return nil, ("%s is offline."):format(f.tag) end
+        if not f.online then return nil, (L["%s is offline."]):format(f.tag) end
         return "bnet", f.id, f.tag, f
     elseif #matches > 1 then
         local tags = {}
         for _, f in ipairs(matches) do tags[#tags + 1] = f.tag or f.account end
-        return nil, ("Several Battle.net friends are called %s: %s. Add the #number."):format(name, table.concat(tags, ", "))
+        return nil, (L["Several Battle.net friends are called %s: %s. Add the #number."]):format(name, table.concat(tags, ", "))
     end
     -- Anyone else: a character name (the game answers if nobody by that name is online).
     return "character", name, name
@@ -525,23 +526,23 @@ end
 
 function R.Whisper(name, lang)
     lang = ns.LANG[lang] and lang or "en"
-    if not name or name == "" then ns.Print("Use /tol whisper <character, BattleTag or friend> [en|es|pt].") return end
-    if ns.IsMe(name) then ns.Print("The lake already knows its own wisdom.") return end
+    if not name or name == "" then ns.Print(L["Use /tol whisper <character, BattleTag or friend> [en|es|pt]."]) return end
+    if ns.IsMe(name) then ns.Print(L["The lake already knows its own wisdom."]) return end
     local how, who, label, friend = R.ResolveWhisper(name)
     if not how then ns.Print(who) log.info("Greeting to %s not sent: %s", name, who) return end
-    if how == "bnet" and not SendBNet then ns.Print("This client can't send Battle.net whispers.") return end
+    if how == "bnet" and not SendBNet then ns.Print(L["This client can't send Battle.net whispers."]) return end
     local greeting = ns.LANG[lang].greeting
     if how == "bnet" then SendBNet(who, greeting) else SendChat(greeting, "WHISPER", nil, who) end
     -- Their reply may come from the character or (Battle.net) the account: remember the language for each.
     R.RememberGreeted({ name, how == "character" and who or "bn:" .. tostring(who), friend and friend.character, friend and friend.account,
         friend and friend.tag and friend.tag:match("^[^#]+") }, lang)
     log.info("Greeted %s in %s (%s)", label, ns.LANG[lang].name, how)
-    ns.Print("Whispered %s how to ask for your wisdom, in %s%s.", label, ns.LANG[lang].name, how == "bnet" and " (Battle.net)" or "")
+    ns.Print(L["Whispered %s how to ask for your wisdom, in %s%s."], label, L[ns.LANG[lang].name], how == "bnet" and " (Battle.net)" or "")
 end
 
 function R.Preview(lang)
     lang = ns.LANG[lang] and lang or "en"
     local lines = R.Split(R.Format(R.NextQuote(lang), lang))
-    ns.Print("A %s quote from the lake (only you see this):", ns.LANG[lang].name)
+    ns.Print(L["A %s quote from the lake (only you see this):"], L[ns.LANG[lang].name])
     for _, line in ipairs(lines) do print("  " .. line) end
 end

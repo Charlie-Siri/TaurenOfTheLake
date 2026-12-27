@@ -1,11 +1,18 @@
 ## Interface: 16001
 ## Title: Tauren of the Lake
 ## Notes: Ask "Oh Tauren of the Lake, give me your wisdom" (or just "lake, wisdom" - typos are fine) and it answers in the same channel with a wisdom quote. Also in Spanish ("sabiduría") and Portuguese ("sabedoria"). /tol
-## Version: 0.5.0
+## Notes-esES: Pide "Oh Tauren del Lago, dame tu sabiduría" (o solo "lago, sabiduría") y responde en el mismo canal con una cita. También en inglés ("wisdom") y portugués ("sabedoria"). /tol
+## Notes-esMX: Pide "Oh Tauren del Lago, dame tu sabiduría" (o solo "lago, sabiduría") y responde en el mismo canal con una cita. También en inglés ("wisdom") y portugués ("sabedoria"). /tol
+## Notes-ptBR: Peça "Oh Tauren do Lago, me dê sua sabedoria" (ou só "lago, sabedoria") e ele responde no mesmo canal com uma citação. Também em inglês ("wisdom") e espanhol ("sabiduría"). /tol
+## Version: 0.6.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: TaurenOfTheLakeDB, TaurenOfTheLakeLog
 
 Log.lua
+Locale.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\ptBR.lua
 Core.lua
 Quotes.lua
 Quotes_es.lua

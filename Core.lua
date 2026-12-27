@@ -1,5 +1,6 @@
 -- Core: namespace, saved variables, event dispatch, shared helpers, slash commands.
 local addonName, ns = ...
+local L = ns.L
 
 TaurenOfTheLake = ns   -- for /dump and macros
 ns.name = addonName
@@ -197,7 +198,7 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
-local function OnOff(v) return v and "on" or "off" end
+local function OnOff(v) return v and L["on"] or L["off"] end
 local function ChannelList()
     local parts = {}
     for _, k in ipairs(ns.KINDS) do
@@ -208,12 +209,12 @@ end
 
 local function Status()
     local s, db = ns.db.settings, ns.db
-    ns.Print("%s. Quotes: %s. Answered %d of %d requests.",
-        s.enabled and "|cff40ff40Listening|r" or "|cffff4040Off|r", ns.QuoteCounts(), db.stats.answers, db.stats.asked)
-    print(("  Channels: %s"):format(ChannelList()))
-    print(("  Cooldown: %d s. Prefix: %s"):format(s.cooldown, s.prefix == "" and "(none)" or ('"' .. s.prefix .. '"')))
-    if ns.Reply.pending then print("  Waiting for your click to answer in " .. ns.Reply.pending.label .. " (/tol speak).") end
-    print("  /tol help for commands.")
+    ns.Print(L["%s. Quotes: %s. Answered %d of %d requests."],
+        s.enabled and "|cff40ff40" .. L["Listening"] .. "|r" or "|cffff4040" .. L["Off"] .. "|r", ns.QuoteCounts(), db.stats.answers, db.stats.asked)
+    print((L["  Channels: %s"]):format(ChannelList()))
+    print((L["  Cooldown: %d s. Prefix: %s"]):format(s.cooldown, s.prefix == "" and L["(none)"] or ('"' .. s.prefix .. '"')))
+    if ns.Reply.pending then print((L["  Waiting for your click to answer in %s (/tol speak)."]):format(ns.Reply.pending.label)) end
+    print("  " .. L["/tol help for commands."])
 end
 
 SLASH_TAURENOFTHELAKE1, SLASH_TAURENOFTHELAKE2 = "/tol", "/taurenofthelake"
@@ -227,28 +228,26 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
         if cmd == "" or cmd == "status" then
             Status()
         elseif cmd == "help" then
-            ns.Print("Ask for \"wisdom\" and name the lake (\"Oh Tauren of the Lake, give me your wisdom\", \"lake, wisdom pls\")"
-                .. " to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough."
-                .. " \"Sabiduría\" gets a Spanish quote, \"sabedoria\" a Portuguese one."
-                .. (" For %d minutes after you greet someone, whispering back \"gimme\" or \"dame\" works too."):format(ns.GREET_WINDOW / 60))
+            ns.Print(L["Ask for \"wisdom\" and name the lake (\"Oh Tauren of the Lake, give me your wisdom\", \"lake, wisdom pls\") to get a quote back in the same channel. In a whisper to you, \"wisdom\" alone is enough. \"Sabiduría\" gets a Spanish quote, \"sabedoria\" a Portuguese one."])
+            ns.Print((L["For %d minutes after you greet someone, whispering back \"gimme\" or \"dame\" works too."]):format(ns.GREET_WINDOW / 60))
             for _, line in ipairs({
-                "/tol - status",
-                ("/tol on|off - listen for requests (now %s)"):format(OnOff(s.enabled)),
-                "/tol greet [en|es|pt] - whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese",
-                "/tol whisper <name> [en|es|pt] - send the greeting to a character, or a Battle.net friend (BattleTag, or the character they're on)",
-                "/tol test [en|es|pt] - show a quote to you only",
-                "/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)",
+                L["/tol - status"],
+                (L["/tol on|off - listen for requests (now %s)"]):format(OnOff(s.enabled)),
+                L["/tol greet [en|es|pt] - whisper your target how to ask you for wisdom, in English (default), Spanish or Portuguese"],
+                L["/tol whisper <name> [en|es|pt] - send the greeting to a character, or a Battle.net friend (BattleTag, or the character they're on)"],
+                L["/tol test [en|es|pt] - show a quote to you only"],
+                L["/tol speak - send the answer that is waiting for a click (/say, /yell, numbered channels)"],
                 "/tol channel <name> on|off - " .. table.concat(ns.KINDS, ", "),
-                ("/tol cooldown <0-120> - seconds between two answers (now %d)"):format(s.cooldown),
-                "/tol prefix <text>|off|default - text before every quote",
+                (L["/tol cooldown <0-120> - seconds between two answers (now %d)"]):format(s.cooldown),
+                L["/tol prefix <text>|off|default - text before every quote"],
                 "/tol log [n] | level <debug|info|warn|error> | echo | clear",
             }) do print("  " .. line) end
         elseif cmd == "on" or cmd == "off" then
             s.enabled = cmd == "on"
-            ns.Print("Listening for requests: %s.", OnOff(s.enabled))
+            ns.Print(L["Listening for requests: %s."], OnOff(s.enabled))
         elseif cmd == "greet" or cmd == "hello" or cmd == "test" then
             if rest ~= "" and not lang then
-                ns.Print("Unknown language \"%s\". Use /tol %s en, es or pt (English if you leave it out).", rest, cmd)
+                ns.Print(L["Unknown language \"%s\". Use /tol %s en, es or pt (English if you leave it out)."], rest, cmd)
             elseif cmd == "test" then
                 ns.Reply.Preview(lang or "en")
             else
@@ -265,23 +264,23 @@ SlashCmdList.TAURENOFTHELAKE = function(msg)
             local kind, value = rest:lower():match("^(%S*)%s*(%S*)$")
             if s.channels[kind] ~= nil then
                 s.channels[kind] = value == "on" or (value == "" and not s.channels[kind])
-                ns.Print("Answer in %s: %s.", kind, OnOff(s.channels[kind]))
+                ns.Print(L["Answer in %s: %s."], kind, OnOff(s.channels[kind]))
             else
-                ns.Print("Channels: %s. Use /tol channel <name> on|off.", ChannelList())
+                ns.Print(L["Channels: %s. Use /tol channel <name> on|off."], ChannelList())
             end
         elseif cmd == "cooldown" then
             local n = tonumber(rest)
-            if n and n >= 0 and n <= 120 then s.cooldown = n; ns.Print("At most one answer every %d s.", n)
-            else ns.Print("Use /tol cooldown <0-120> (now %d s).", s.cooldown) end
+            if n and n >= 0 and n <= 120 then s.cooldown = n; ns.Print(L["At most one answer every %d s."], n)
+            else ns.Print(L["Use /tol cooldown <0-120> (now %d s)."], s.cooldown) end
         elseif cmd == "prefix" then
-            if rest == "" then ns.Print("Prefix: \"%s\". Use /tol prefix <text>, off or default.", s.prefix)
-            elseif rest:lower() == "off" then s.prefix = ""; ns.Print("No prefix: quotes are sent as they are.")
-            elseif rest:lower() == "default" then s.prefix = ns.DEFAULT_PREFIX; ns.Print("Prefix: \"%s\".", s.prefix)
-            else s.prefix = rest .. " "; ns.Print("Prefix: \"%s\".", s.prefix) end
+            if rest == "" then ns.Print(L["Prefix: \"%s\". Use /tol prefix <text>, off or default."], s.prefix)
+            elseif rest:lower() == "off" then s.prefix = ""; ns.Print(L["No prefix: quotes are sent as they are."])
+            elseif rest:lower() == "default" then s.prefix = ns.DEFAULT_PREFIX; ns.Print(L["Prefix: \"%s\"."], s.prefix)
+            else s.prefix = rest .. " "; ns.Print(L["Prefix: \"%s\"."], s.prefix) end
         elseif cmd == "log" then
             ns.LogCommand(rest)
         else
-            ns.Print("Unknown command. /tol help")
+            ns.Print(L["Unknown command. /tol help"])
         end
     end)
 end

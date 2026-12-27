@@ -138,3 +138,15 @@ v0.2.0, 2026-11-29: `/tol greet`, and requests match loosely instead of exactly.
 3. With two copies in a group, does only one answer?
 4. Does `/tol greet` reach your target, including a player from another realm?
 5. Do accented letters (á, ç, ã) show correctly in whispers sent and received, and does "sabiduría" typed in game get a Spanish answer?
+
+## Languages
+
+The addon's own messages come in English, Spanish (Spain and Latin America) and Brazilian Portuguese, picked from the game's own language. Terms follow Blizzard's official translations. Slash commands stay the same in every language, and log lines are in English. The quotes follow the language of the request instead (see above).
+
+To add or fix one, edit the files in `Locales/`: each line is the English text and its translation, and anything missing shows in English.
+
+## License
+
+MIT No Attribution (see [LICENSE](LICENSE)): use it, change it, share it, sell it. No credit needed.
+
+That covers the code and the original Tauren proverbs. The other quotes belong to their authors and were collected from [Quotable](https://github.com/lukePeavey/quotable) (MIT) and [Wikiquote](https://www.wikiquote.org) (CC BY-SA 4.0).
